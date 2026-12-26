@@ -1,5 +1,6 @@
 // Constructeur de maillage fusionne + materiau unique (texture array) des batiments.
 import * as THREE from 'three';
+import { jetable } from '../core/lite.js';
 export const L = { BRICK: 0, BRICK_OLD: 1, GALET: 2, MOELLON: 3, ENDUIT: 4, ENDUIT_OLD: 5, PARPAING: 6, BARDAGE: 7, CANAL: 8, ROMANE: 9, TOLE: 10, GRAVIER: 11, VOLET: 12, PERSIENNE: 13, PORTE: 14, GARAGE: 15, PORTAIL: 16, LISSE: 17, GENOISE: 18, METAL: 19,
   LAMES: 20, MADRIER: 21, PARPAING_PEINT: 22, VOLET_ROULANT: 23, GRATTE: 24, PIERRE: 25, PERSIENNES: 26, BOIS: 27, BOISL: 28,
   VERRE: 34, LAMPE: 35, VERRE_NU: 36, VITRE: 30, VITRE_MOD: 31, VITRINE: 32, VITRAIL: 33 };
@@ -76,12 +77,12 @@ export class Face {
 }
 async function strip(url, colorSpace, aniso) {
   const im = await createImageBitmap(await (await fetch(url)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), W = im.width, n = im.height / W, c = new OffscreenCanvas(W, im.height), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
-  const t = new THREE.DataArrayTexture(new Uint8Array(g.getImageData(0, 0, W, im.height).data.buffer), W, W, n); t.format = THREE.RGBAFormat; t.colorSpace = colorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t;
+  const t = jetable(new THREE.DataArrayTexture(new Uint8Array(g.getImageData(0, 0, W, im.height).data.buffer), W, W, n)); im.close(); t.format = THREE.RGBAFormat; t.colorSpace = colorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t;
 }
 /** quality=low : ancien materiau et ancienne texture ; sinon materiau HD */
 export async function makeMaterial(ctx) { return ctx.quality === 'low' ? lowMaterial(ctx) : (await import('./buildings_mat.js')).hdMaterial(ctx); }
 async function lowMaterial(ctx) {
-  const an = Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy()), b = ctx.baseUrl + 'tex/', [alb, nrm] = await Promise.all([strip(b + 'buildings_alb.webp', THREE.SRGBColorSpace, an), strip(b + 'buildings_nrm.webp', THREE.NoColorSpace, an)]);
+  const an = Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy()), b = ctx.baseUrl + 'tex/', [alb, nrm] = await Promise.all([strip(b + 'buildings_alb.webp', THREE.SRGBColorSpace, an), strip(ctx.texUrl + 'buildings_nrm.webp', THREE.NoColorSpace, an)]);
   const U = { tAlb: { value: alb }, tNrm: { value: nrm }, uNight: ctx.uniforms.night, uLit: { value: 0 }, uShop: { value: 1 } }, m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   m.onBeforeCompile = s => { Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>

@@ -43,7 +43,7 @@ export async function create(ctx) {
     </section>
     <section class="cg-panel" id="cg-set" role="dialog" aria-label="Réglages" hidden>
       <header><h2>Réglages</h2><button type="button" class="cg-x" aria-label="Fermer">${icon('close')}</button></header>
-      <h3>Qualité de l’image</h3>${seg('quality', 'Qualité de l’image', [['Fluide', 'low'], ['Détaillée', 'high'], ['Ultra', 'ultra']])}
+      <div data-need="qual"><h3>Qualité de l’image</h3>${seg('quality', 'Qualité de l’image', [['Fluide', 'low'], ['Détaillée', 'high'], ['Ultra', 'ultra']])}</div>
       <div data-need="cars"><h3>Voitures</h3>${seg('cars', 'Densité des voitures', [['Aucune', 0], ['Peu', .35], ['Normal', 1]])}</div>
       <div data-need="folk"><h3>Habitants</h3>${seg('folk', 'Densité des habitants', [['Aucun', 0], ['Peu', .35], ['Normal', 1]])}</div>
       <div class="cg-checks">${check('sound', 'Son')}${check('bob', 'Balancement de la marche')}${check('invert', 'Inverser le sens du glissé')}</div>
@@ -138,7 +138,7 @@ export async function create(ctx) {
   // ---------- reglages ----------
   const T = () => ctx.modules.traffic, W = () => ctx.modules.pedestrians, dens = { cars: store.get('cars', 1), folk: store.get('folk', 1) }, apply = (k, m) => { if (dens[k] !== 1) m()?.setDensity?.(dens[k]); }; apply('cars', T); apply('folk', W);
   let sound = false;
-  const paintSet = () => { $('[data-need=cars]').hidden = !T()?.setDensity; $('[data-need=folk]').hidden = !W()?.setDensity; press('quality', ctx.quality); press('cars', dens.cars); press('folk', dens.folk); $('#cg-sound').closest('label').hidden = !T()?.setSound; $('#cg-sound').checked = sound; $('#cg-bob').checked = !!P?.bob; $('#cg-invert').checked = !!P?.invert; };
+  const paintSet = () => { $('[data-need=qual]').hidden = ctx.lite; $('[data-need=cars]').hidden = !T()?.setDensity; $('[data-need=folk]').hidden = !W()?.setDensity; press('quality', ctx.quality); press('cars', dens.cars); press('folk', dens.folk); $('#cg-sound').closest('label').hidden = !T()?.setSound; $('#cg-sound').checked = sound; $('#cg-bob').checked = !!P?.bob; $('#cg-invert').checked = !!P?.invert; };
   onSeg('cars', v => { dens.cars = +v; store.set('cars', +v); T()?.setDensity?.(+v); paintSet(); }); onSeg('folk', v => { dens.folk = +v; store.set('folk', +v); W()?.setDensity?.(+v); paintSet(); });
   $('#cg-sound').addEventListener('change', e => { sound = e.target.checked; T()?.setSound?.(sound); }); $('#cg-bob').addEventListener('change', e => { if (P) P.bob = e.target.checked; }); $('#cg-invert').addEventListener('change', e => { if (P) P.invert = e.target.checked; });
   onSeg('quality', v => { if (v === ctx.quality) return; const q = new URLSearchParams(location.search); q.set('quality', v); q.set('t', time.hours.toFixed(2)); q.set('day', time.day); if (P) { const p = P.position; q.set('pos', [p.x.toFixed(1), p.z.toFixed(1), ...(P.mode === 'fly' ? [(ctx.camera.position.y - ctx.surfaceHeight(p.x, p.z)).toFixed(1)] : [])].join(',')); q.set('yaw', (P.yaw * 180 / Math.PI).toFixed(1)); q.set('pitch', (P.pitch * 180 / Math.PI).toFixed(1)); } location.search = q; });

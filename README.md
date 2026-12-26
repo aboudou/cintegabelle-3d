@@ -23,7 +23,9 @@ Projet personnel, sans lien avec la commune, l'IGN ou la SNCF.
 - **« Voir en vrai » :** ouvre Google Street View au même endroit, pour comparer.
 
 ### Matériel
-Prévu pour un ordinateur récent avec une bonne carte graphique. Le premier chargement est long : environ 140 Mo sur ordinateur, 100 Mo sur téléphone. Mieux vaut éviter le réseau mobile. Si l'image saccade, choisir **Réglages > Qualité > Fluide** ; c'est le réglage par défaut sur téléphone et tablette. Testé seulement avec Chrome sur Mac.
+Prévu pour un ordinateur récent avec une bonne carte graphique. Le premier chargement est long : environ 140 Mo sur ordinateur et 65 Mo sur téléphone. Mieux vaut éviter le réseau mobile. Si l'image saccade, choisir **Réglages > Qualité > Fluide**.
+
+Les téléphones et tablettes reçoivent une version allégée, avec des textures plus petites, pour tenir dans la mémoire que le système accorde à une page. Testé avec Chrome sur Mac et Safari sur iPhone simulé (iOS 26).
 
 ## Ce qui est réel, ce qui est supposé
 
@@ -94,7 +96,7 @@ Conventions techniques : [PLAN.md](PLAN.md). Ajouter une maison d'après photos 
 
 <details><summary>Régénérer les données</summary>
 
-Python avec `pip install -r requirements.txt`, puis, dans l'ordre, dans `pipeline/` : `fetch.py`, `fetch_pcrs.py`, `fetch_cc0.py`, `prepare.py`, `player_roofs.py`, `buildings_roofs.py`, `buildings_tex_hd.py`, `walls.py`, `ground_ortho.py`, `ground_detail.py`, `ground.py`, `walls.py`, `vegetation.py`, `vegetation_tex.py`. Relancer toujours `buildings_roofs.py` après `prepare.py`. Prévoir environ 2 Go de données brutes.
+Python avec `pip install -r requirements.txt`, puis, dans l'ordre, dans `pipeline/` : `fetch.py`, `fetch_pcrs.py`, `fetch_cc0.py`, `prepare.py`, `player_roofs.py`, `buildings_roofs.py`, `buildings_tex_hd.py`, `walls.py`, `ground_ortho.py`, `ground_detail.py`, `ground.py`, `walls.py`, `vegetation.py`, `vegetation_tex.py`, `mobile_tex.py` (images réduites pour téléphone, à relancer après tout changement de texture). Relancer toujours `buildings_roofs.py` après `prepare.py`. Prévoir environ 2 Go de données brutes.
 
 Véhicules : `sh pipeline/vehicles/all.sh` puis `node pipeline/vehicles/train.mjs`. Habitants : `node src/life/humanModel_bake.mjs`.
 </details>

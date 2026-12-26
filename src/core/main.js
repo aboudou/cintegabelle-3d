@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { makeHeight } from './height.js';
 import { makeCollision } from './collision.js';
 import { makeTime } from './time.js';
+import { LITE } from './lite.js';
 import { customCollision } from '../world/buildings_custom.js';
 const Q = new URLSearchParams(location.search), boot = document.getElementById('boot');
 const DATA = import.meta.env.BASE_URL + 'data/';
@@ -16,10 +17,11 @@ async function main() {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: false });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
   document.getElementById('app').append(renderer.domElement);
+  renderer.domElement.addEventListener('webglcontextlost', () => { renderer.setAnimationLoop(null); boot.classList.remove('done'); ctx.perdu = true; boot.firstElementChild.textContent = 'L’appareil manque de mémoire graphique. Fermez les autres onglets et applications, puis rechargez la page.'; });
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(65, 1, .15, 7000);
   const uniforms = { night: { value: 0 }, time: { value: 0 } };
   const ctx = { THREE, scene, camera, renderer, data, uniforms, params: Q, baseUrl: import.meta.env.BASE_URL, modules: {}, events: new EventTarget(),
-    quality: Q.get('quality') || (matchMedia('(pointer: coarse)').matches ? 'low' : 'high'),   // telephones et tablettes : version allegee
+    quality: LITE ? 'low' : Q.get('quality') || 'high', lite: LITE, texUrl: import.meta.env.BASE_URL + (LITE ? 'tex/m/' : 'tex/'),   // telephones et tablettes : version allegee, voir lite.js
      ...makeHeight(data.meta, tc, tf, data.roads), collision: makeCollision([...data.buildings, ...customCollision(data.custom)]), time: makeTime(data.meta, uniforms), render: null };
   if (Q.has('t')) ctx.time.setHours(+Q.get('t')); if (Q.has('day')) ctx.time.setDay(+Q.get('day'));
   // Depart : bas de la rue Auguste Berger, face au clocher. ?pos=x,z[,hauteur sol] &yaw=deg (0=nord,90=est) &pitch=deg
@@ -30,11 +32,13 @@ async function main() {
   const only = Q.get('only')?.split(','), skip = Q.get('skip')?.split(',') || [];
   for (const [n, f] of Object.entries(MODULES)) {
     if ((only && !only.includes(n)) || skip.includes(n) || !files[f]) continue;
+    if (ctx.perdu) return;
     boot.firstElementChild.textContent = 'Chargement : ' + ({ sky: 'ciel', ground: 'sol et rivière', buildings: 'bâtiments', windmill: 'moulin', walls: 'murs et clôtures', vegetation: 'végétation', furniture: 'mobilier urbain', streetlights: 'éclairage public', traffic: 'circulation', pedestrians: 'habitants', train: 'gare', player: 'commandes', ui: 'interface' })[n] + '…';
     try { const t0 = performance.now(); ctx.modules[n] = await (await files[f]()).create(ctx); console.info(`[${n}] pret en ${Math.round(performance.now() - t0)} ms`); }
     catch (e) { console.error(`[${n}]`, e); }
   }
   if (!ctx.modules.sky) { scene.background = new THREE.Color(0x9ec4e8); scene.add(new THREE.HemisphereLight(0xffffff, 0x887766, 1.6)); const d = new THREE.DirectionalLight(0xffffff, 2.5); d.position.copy(ctx.time.sunDir).multiplyScalar(500); scene.add(d); }
+  if (ctx.perdu) return;
   let last = performance.now(), frames = 0;
   renderer.setAnimationLoop(now => {
     const dt = Math.min((now - last) / 1000, .1); last = now; uniforms.time.value += dt;

@@ -70,7 +70,7 @@ export async function create(ctx) {
       B.mat(L.METAL, c); post(B, ...[at(.03, 0)].flatMap(p => [p[0], p[2]]), o, .03, y + .03, y + g.h); post(B, ...[at(w - .03, 0)].flatMap(p => [p[0], p[2]]), o, .03, y + .03, y + g.h); for (const v of [.05, g.h * .5, g.h - .09]) bar(B, at(.06, v), at(w - .06, v), .022, .06, false);
       if (bars) { const m = Math.max(3, Math.round(w / .13)); for (let i = 1; i < m; i++) { const p = at(.03 + (w - .06) * i / m, 0); post(B, p[0], p[2], o, .009, y + g.h * .5 + .04, y + g.h - .08, false); } } B.mat(bars ? L.LISSE : L.LAMES, c); bar(B, at(.06, .1), at(w - .06, .1), .012, g.h * (bars ? .5 : 1) - (bars ? .08 : .18), false);
       block(e, .06, 'portail', .4); } }
-  for (const B of blocks) if (B.m) { const o = B.mesh(mat); o.name = 'murs'; group.add(o); }
+  for (const B of blocks) if (B.m) { const o = B.mesh(mat); o.name = 'murs'; group.add(o); B.p = B.nr = B.uv = B.c = B.a = B.f = B.i = null; }
   if (T.i.length) { const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', 'p', 3], ['normal', 'n', 3], ['uv', 'u', 2], ['color', 'c', 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(T[a], n)); g.setIndex(T.i); const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: meshTex(), vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: .55, metalness: .1 })); o.receiveShadow = true; o.name = 'grillages'; group.add(o); }
 
   // --- remblais : la grille du terrain (2 m) fait un talus la ou il y a une paroi ; derriere le mur, le sol haut est prolonge a plat, matiere du terrain

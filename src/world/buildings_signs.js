@@ -1,5 +1,6 @@
 // Commerces et services OSM : enseignes, stores, croix verte, drapeaux, horloge. Atlas canvas unique.
 import * as THREE from 'three';
+import { jetable } from '../core/lite.js';
 import { Block, Face } from './buildings_mesh.js';
 const AW = 1024, AH = 1024;
 export function makeSigns(ctx, photos) {
@@ -24,7 +25,7 @@ export function makeSigns(ctx, photos) {
     clock(F, cx, cy, r) { const f = on(F); lay(2); f.rect(cx - r, cy - r, cx + r, cy + r, .06, zone.clock); lay(0); f.box(cx - r, cy - r, cx + r, cy + r, 0, .06, 'tbs', zone.dark); const hd = (a, l, w) => { const ca = Math.cos(a), sa = Math.sin(a), p = (x, y) => f.P(cx + x * ca + y * sa, cy - x * sa + y * ca, .075); B.quad(p(-w, -.1), p(w, -.1), p(w, l), p(-w, l), zone.dark); }; hd(2.1, r * .72, .035); hd(5.1, r * .5, .05); },
     photo(c, W, yb, datum) { const t = new THREE.TextureLoader().load(ctx.baseUrl + c.tag.photo); t.colorSpace = THREE.SRGBColorSpace; const K = new Block(), f = new Face(K, W.F.x, W.F.z, W.F.rx, W.F.rz); f.rect(0, datum - .1, W.len, W.top(.05, W.len - .05) - .1, .12, [0, 0, 1, 1]); const m = K.mesh(new THREE.MeshStandardMaterial({ map: t, roughness: .9 })); S.photoMeshes.push(m); },
     update(c) { if (mat) { const n = c.uniforms.night.value, h = c.time.hours; mat.emissiveIntensity = n * (h > 6 && h < 23 ? .55 : .18); crossU.value = (.55 + 1.6 * n) * (h > 7 && h < 21 ? 1 : .25) * (.75 + .25 * Math.sin(c.uniforms.time.value * 2.2)); } },
-    finish(scene) { const out = [...S.photoMeshes]; if (B.m) { const t = new THREE.CanvasTexture(cv); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; mat = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0, roughness: .75 });
+    finish(scene) { const out = [...S.photoMeshes]; if (B.m) { const t = jetable(new THREE.CanvasTexture(cv)); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; mat = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0, roughness: .75 });
         mat.onBeforeCompile = s => { s.uniforms.uCross = crossU; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aAux; flat varying float vK;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=aAux.x;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nflat varying float vK; uniform float uCross;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif(vK>.5&&vK<1.5) totalEmissiveRadiance=diffuseColor.rgb*uCross;'); };
         out.push(B.mesh(mat)); } for (const m of out) scene.add(m); return out; } };
   let mat = null; const crossU = { value: 1 }; return S;

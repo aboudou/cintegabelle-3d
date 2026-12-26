@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { jetable } from '../core/lite.js';
 import { U, Q as QUAL, terrainMaterial, farMaterial, mineralMaterial, paintMaterial, ironMaterial } from './ground_shader.js';
 import { buildLayers, buildNoise } from './ground_tex.js';
 import { refineMineral, buildIron } from './ground_extra.js';
@@ -19,18 +20,19 @@ const makeLoader = missing => {
   const geometry = async base => { try { return await twice(async (u, c) => { const [j, b] = await Promise.all([get(u + '.json', c).then(r => r.json()), get(u + '.bin', c).then(r => r.arrayBuffer())]); if (j.bytes !== b.byteLength) throw new Error('json et bin de generations differentes'); return [j, b]; }, base); } catch (e) { lost(base, e); return [null, null]; } };
   return { image, geometry };
 };
-const tex = (img, srgb, aniso) => { const t = new THREE.Texture(img); t.flipY = false; t.premultiplyAlpha = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return t; };
-const pixels = (img, w, h) => { const c = new OffscreenCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0); return g.getImageData(0, 0, w, h).data; };
+const tex = (img, srgb, aniso) => { const t = jetable(new THREE.Texture(img)); t.flipY = false; t.premultiplyAlpha = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return t; };
+/** premier canal d'une image, lu par bandes : 32 Mo de travail au lieu de 128 pour une carte de 4000 px */
+const rouge = img => { const w = img.width, h = img.height, b = Math.min(500, h), o = new Uint8Array(w * h), c = new OffscreenCanvas(w, b), g = c.getContext('2d', { willReadFrequently: true }); g.globalCompositeOperation = 'copy'; for (let y = 0; y < h; y += b) { g.drawImage(img, 0, -y); const d = g.getImageData(0, 0, w, Math.min(b, h - y)).data; for (let i = 0, k = y * w; i < d.length; i += 4) o[k++] = d[i]; } return o; };
 export async function create(ctx) {
   prepareRail(ctx);                                                 // relief abaisse sous la voie, quai et sol de la gare dans groundHeight
-  const { scene, data, renderer, baseUrl } = ctx, D = baseUrl + 'data/', X = baseUrl + 'tex/', low = ctx.quality === 'low', { coreN: N, coreStep: ST, coreHalf: H, heightScale: hs, heightOffset: ho } = data.meta;
+  const { scene, data, renderer, baseUrl } = ctx, D = baseUrl + 'data/', X = ctx.texUrl, X0 = baseUrl + 'tex/', low = ctx.quality === 'low', { coreN: N, coreStep: ST, coreHalf: H, heightScale: hs, heightOffset: ho } = data.meta;
   const aniso = Math.min(low ? 4 : 12, renderer.capabilities.getMaxAnisotropy()), group = new THREE.Group(); group.name = 'sol'; scene.add(group); QUAL.low = low;
   const outer = k => k === 0 || k === 3, tiles = []; for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) tiles.push([r, c]);
   const missing = [], { image, geometry } = makeLoader(missing), small = n => ({ resizeWidth: n, resizeHeight: n, resizeQuality: 'medium' });
-  const ortho = ([r, c]) => { const o = low || outer(r) || outer(c) ? small(1024) : {}; return image(`${X}ground_ortho_${r}_${c}.jpg`, o, () => image(`${D}ortho/${r}_${c}.jpg`, o, () => flat(118, 122, 92))); };
-  const layers = fetch(X + 'ground_layers.json').then(r => r.json()).catch(() => ({})).then(m => buildLayers(renderer, (n, c) => image(X + n, {}, () => flat(...c)), m, low, aniso));
-  const [orthos, far, surf, mat, surfC, matC, det, type, [geoJ, geoB]] = await Promise.all([Promise.all(tiles.map(ortho)), image(D + 'ortho/far.jpg', small(2048), () => flat(118, 122, 92)),
-    image(X + 'ground_surf.png', low ? small(2048) : {}, () => flat(0, 0, 0)), image(X + 'ground_mat.png', {}, () => flat(110, 60, 200)), image(X + 'ground_surf_c.png', low ? small(2048) : {}, () => flat(0, 0, 0)), image(X + 'ground_mat_c.png', {}, () => flat(110, 60, 200)),
+  const ortho = ([r, c]) => { const o = ctx.lite ? {} : low || outer(r) || outer(c) ? small(1024) : {}; return image(`${X}ground_ortho_${r}_${c}.jpg`, o, () => image(`${D}ortho/${r}_${c}.jpg`, o, () => flat(118, 122, 92))); };
+  const layers = fetch(X0 + 'ground_layers.json').then(r => r.json()).catch(() => ({})).then(m => buildLayers(renderer, (n, c) => image(X + n, {}, () => flat(...c)), m, low, aniso, ctx.lite ? 512 : 0));
+  let [orthos, far, surf, mat, surfC, matC, det, type, [geoJ, geoB]] = await Promise.all([Promise.all(tiles.map(ortho)), image(D + 'ortho/far.jpg', small(ctx.lite ? 1024 : 2048), () => flat(118, 122, 92)),
+    image(X + 'ground_surf.png', low && !ctx.lite ? small(2048) : {}, () => flat(0, 0, 0)), image(X0 + 'ground_mat.png', {}, () => flat(110, 60, 200)), image(X + 'ground_surf_c.png', low && !ctx.lite ? small(2048) : {}, () => flat(0, 0, 0)), image(X0 + 'ground_mat_c.png', {}, () => flat(110, 60, 200)),
     image(X + 'ground_noise.webp', {}, () => flat(128, 128, 128, 1024, 9216)), image(D + 'ground_type.png', {}, () => flat(0, 0, 0)), geometry(D + 'ground_geo')]);
   // --- textures
   U.tDet.value = buildNoise(det, aniso); const LY = await layers; U.tA.value = LY.tA; U.tN.value = LY.tN; U.uL.value = LY.info; U.uC.value = LY.rgb;
@@ -38,7 +40,7 @@ export async function create(ctx) {
   // --- terrain central : une geometrie par tuile, variantes eau / escalier separees
   const y = new Float32Array(N * N); for (let i = 0; i < y.length; i++) y[i] = data.terrainCore[i] * hs + ho;
   const nx = (i, j) => (y[j * N + Math.max(i - 1, 0)] - y[j * N + Math.min(i + 1, N - 1)]) / (2 * ST), nz = (i, j) => (y[Math.max(j - 1, 0) * N + i] - y[Math.min(j + 1, N - 1) * N + i]) / (2 * ST);
-  const arr = (k, T) => new T(geoB, geoJ.arrays[k][0], geoJ.arrays[k][1]), cells = geoJ && geoJ.arrays.cells[1] === (N - 1) ** 2 ? arr('cells', Uint8Array) : new Uint8Array((N - 1) * (N - 1));
+  const arr = (k, T) => new T(geoB, geoJ.arrays[k][0], geoJ.arrays[k][1]), cells = geoJ && geoJ.arrays.cells[1] === (N - 1) ** 2 ? arr('cells', Uint8Array).slice() : new Uint8Array((N - 1) * (N - 1));
   const river = data.osm.filter(o => ['river', 'stream'].includes(o.tags.waterway)).flatMap(o => o.pts.slice(1).map((q, i) => { const p = o.pts[i], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [p[0], p[1], q[0], q[1], (q[0] - p[0]) / l, (q[1] - p[1]) / l, o.tags.waterway === 'river' ? 1 : .55]; }));
   const flowAt = (x, z) => { let b = 1e9, f = [0, 0]; for (const s of river) { const dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1))), ex = x - s[0] - dx * t, ez = z - s[1] - dz * t, d = (ex * ex + ez * ez) / (s[6] === 1 ? 900 : 1); if (d < b) { b = d; f = d < 9 ? [s[4] * s[6], s[5] * s[6]] : [0, 0]; } } return f; };
   /* Chaque tuile est coupee en 2 x 2 blocs. Un bloc a deux finesses : 2 m (la grille exacte) pres de la camera et partout ou il y a des
@@ -85,7 +87,7 @@ export async function create(ctx) {
   buildRailway(ctx, group);
   const petits = buildSmallBridges(ctx, mineral); if (petits) group.add(...petits);
   // --- types de surface (0,5 m)
-  const TN = type.width, td = pixels(type, TN, TN), types = new Uint8Array(TN * TN); for (let i = 0; i < types.length; i++) types[i] = td[i * 4]; det.close?.(); type.close?.();
+  const TN = type.width, types = rouge(type); det.close?.(); type.close?.();
   /** type du sol en (x,z) : voir SURFACE. Sur le tablier du pont : chaussee ou trottoir. */
   const surfaceType = (x, z, fromY) => { const voie = railSurface(x, z); if (voie) return voie; if (ctx.bridgeHeight(x, z) !== null && bridge && !(fromY < ctx.bridgeHeight(x, z) - 2)) { const l = bridge.locate(x, z); if (l && Math.abs(l.n) < 7) return l.n > DECK.road1 ? 'trottoir' : 'chaussee'; return 'chaussee'; } if (Math.abs(x) >= H || Math.abs(z) >= H) return 'sol'; return SURFACE[types[Math.floor((z + H) / (2 * H) * TN) * TN + Math.floor((x + H) / (2 * H) * TN)]] || 'sol'; };
   if (fine) group.add(buildIron(ctx, fine, surfaceType, ironMaterial()));
@@ -94,5 +96,6 @@ export async function create(ctx) {
   // reflet du ciel dans l'eau tant que la scene n'a pas de carte d'environnement
   const day = new THREE.Color(.42, .58, .80), dusk = new THREE.Color(.62, .38, .26), night = new THREE.Color(.006, .009, .018), S = THREE.MathUtils.smoothstep;
   const update = () => { lod(); const e = ctx.time.sunElev, k = S(e, -9, 1); U.uSky.value.copy(dusk).lerp(day, S(e, 1, 16)).multiplyScalar(.35 + .65 * S(e, -2, 18)).multiplyScalar(k).add(night); U.uTree.value.setRGB(.030, .042, .016).multiplyScalar(k * (.4 + .9 * S(e, 0, 25))).addScalar(.0008); U.uEnvOff.value = scene.environment ? 0 : 1; U.uSun.value.copy(ctx.time.sunDir); }; update();
+  geoB = orthos = null;
   return { update, group, missing, wet: U.uWet, surfaceType, SURFACE, crossings: (geoJ?.crossings || []).map(([x, z, dx, dz]) => ({ x, z, dx, dz })), stairs: geoJ?.stairs || [], bridge: bridge && { length: bridge.L, at: bridge.at, locate: bridge.locate, piers: bridge.piers, deck: DECK } };
 }

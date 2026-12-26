@@ -3,14 +3,14 @@
 import * as THREE from 'three';
 import { U, LEAF, ALPHA, lit, swap } from './vegetation_mat.js';
 import { SHEETS, S } from './vegetation_grow.js';
-export const NF = 8, FPX = 160;
+export const NF = 8;
 const OCT = /* glsl */`
 vec3 octDir( vec2 e ) { e = e * 2. - 1.; vec2 p = vec2( e.x + e.y, e.x - e.y ) * .5; return normalize( vec3( p.x, 1. - abs( p.x ) - abs( p.y ), p.y ) ); }
 vec2 octUv( vec3 d ) { d.y = max( d.y, 0. ); d /= abs( d.x ) + d.y + abs( d.z ); return vec2( d.x + d.z, d.x - d.z ) * .5 + .5; }
 void frame( vec3 d, out vec3 r, out vec3 u ) { r = normalize( abs( d.y ) > .999 ? vec3( 1., 0., 0. ) : vec3( d.z, 0., - d.x ) ); u = cross( d, r ); }`;
 const dirOf = (i, j) => { const x = i / (NF - 1) * 2 - 1, y = j / (NF - 1) * 2 - 1, p = [(x + y) / 2, (x - y) / 2]; return new THREE.Vector3(p[0], 1 - Math.abs(p[0]) - Math.abs(p[1]), p[1]).normalize(); };
 /** cuisson : une couche de tableau par modele. geos[i] = { leaf, wood } (niveau moyen), ext[i] = { r, h } */
-export function makeBaker(renderer, G, geos, ext) {
+export function makeBaker(renderer, G, geos, ext, FPX = 160) {
   const { gl } = G, px = NF * FPX, n = geos.length, LV = 5; G.begin(); const A = G.colorArray(px, px, n, LV, gl.CLAMP_TO_EDGE, 2), B = G.array(px / 2, px / 2, n, LV - 1, gl.RGBA8, gl.CLAMP_TO_EDGE, 1); G.end(); U.uImpA.value = G.wrapTex(A); U.uImpB.value = G.wrapTex(B);
   const rt = new THREE.WebGLRenderTarget(px, px, { count: 2, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }), cam = new THREE.OrthographicCamera(0, 1, 1, 0, -10, 10), inst = new THREE.InstancedBufferAttribute(new Float32Array(NF * NF * 4), 4); for (let j = 0; j < NF; j++) for (let i = 0; i < NF; i++) { const d = dirOf(i, j); inst.setXYZW(j * NF + i, d.x, d.y, d.z, j * NF + i); }
   // les 64 vues d'un coup : instances, decoupees par plans de coupe

@@ -2,6 +2,7 @@
 // prepareRail(ctx) est appele au debut du module Sol : il abaisse les grilles de relief sous la plateforme et complete ctx.groundHeight / surfaceHeight,
 // pour que le sol calcule et le sol dessine restent identiques, quai compris. Reperes : s = abscisse le long de la voie, n = ecart lateral vers l'est (quai).
 import * as THREE from 'three';
+import { jetable } from '../core/lite.js';
 import { S0, AXE } from './ground_track.js';
 import { U, patch } from './ground_shader.js';
 import { makeHeight } from '../core/height.js';
@@ -83,7 +84,7 @@ function paintWest(data) {
   for (const o of osm) if (o.t === 'w' && near(o) && o.tags.highway === 'track') { line(o.pts, 3.4, 'rgb(0,200,40)', .5); line(o.pts, 5, 'rgb(0,60,0)', 1.5); }
   g.globalCompositeOperation = 'source-over'; for (const o of osm) if (o.t === 'w' && near(o)) { const h = o.tags.highway; if (/secondary|primary/.test(h)) line(o.pts, 7.4, 'rgb(255,0,40)'); else if (h === 'service') line(o.pts, 5.6, 'rgb(255,0,40)'); else if (h === 'footway') line(o.pts, 1.9, 'rgb(255,0,40)'); if (o.tags.amenity === 'parking' || o.tags.amenity === 'parking_space') area(o.pts, 'rgb(255,0,40)'); }
   area([pose(258, 5.2), pose(283, 5.2), [-1000, 742], [-999.5, 731], [-1003.5, 729]], 'rgb(255,0,40)');     // parvis entre l'abri, le parking et le pignon
-  const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; return t;
+  const t = jetable(new THREE.CanvasTexture(c)); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; return t;
 }
 const westMaterial = (paint, ortho, far) => { const m = new THREE.MeshStandardMaterial({ roughness: 1 }); m.userData.u = { tPaint: { value: paint }, tOrtho: { value: ortho.tex }, uTile: { value: ortho.tile }, tFar: { value: far } };
   return patch(m, 'ground-west', 'uniform sampler2D tPaint, tOrtho, tFar; uniform vec2 uTile;', /* glsl */`

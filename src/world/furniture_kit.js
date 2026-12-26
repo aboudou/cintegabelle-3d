@@ -1,6 +1,7 @@
 // Outils du mobilier : modeles detailles (aretes adoucies, tours, tubes, tole pliee) fondus dans un seul materiau, en deux finesses par case de 80 m.
 // Couleur, rugosite, metal et genre sont portes par les sommets ; le grain vient des matieres photographiees du sol (ground_tex.js), en metres reels.
 import * as THREE from 'three';
+import { LITE, jetable } from '../core/lite.js';
 import { U as SOL } from './ground_shader.js';
 export const lin = c => { const k = new THREE.Color(c); return [k.r, k.g, k.b]; };
 /** genre : [indice, rugosite, metal] */
@@ -55,7 +56,7 @@ export class Kit {
   /** un seul modele : geometrie de la finesse demandee, sommets autour de l'origine */
   model(f, lod = 0) { this.cells.clear(); this.at(0, 0, 0); this.lod = lod; f(this); this.lod = 0; const g = new THREE.Group(), [o] = this.meshes(null, null, g); return o.m.geometry; }
   meshes(mat, vitre, group) { const out = [], F = (a, T, n, N) => new THREE.BufferAttribute(T === Int8Array ? Int8Array.from(a, v => Math.round(v * 127)) : new T(a), n, N); for (const [key, o] of this.cells) { if (!o.i.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', F(o.p, Float32Array, 3)); g.setAttribute('normal', F(o.n, Int8Array, 3, true)); g.setAttribute('uv', F(o.u, Float32Array, 2)); g.setAttribute('aC', F(o.c, Uint8Array, 4, true)); g.setAttribute('aM', F(o.a, Uint8Array, 4, false)); g.setIndex(o.i); g.computeBoundingSphere(); g.computeBoundingBox();
-      const m = new THREE.Mesh(g, o.glass ? vitre : mat); m.castShadow = !o.glass; m.receiveShadow = true; m.name = 'mobilier-' + key; m.renderOrder = o.glass ? 3 : 0; group.add(m); out.push({ m, key: key.slice(0, key.lastIndexOf('_')), lod: o.glass ? 0 : o.lod, box: g.boundingBox, tris: o.i.length / 3 }); } return out; }
+      const m = new THREE.Mesh(g, o.glass ? vitre : mat); m.castShadow = !o.glass; m.receiveShadow = true; m.name = 'mobilier-' + key; m.renderOrder = o.glass ? 3 : 0; group.add(m); out.push({ m, key: key.slice(0, key.lastIndexOf('_')), lod: o.glass ? 0 : o.lod, box: g.boundingBox, tris: o.i.length / 3 }); } this.cells.clear(); return out; }
 }
 /** materiau unique du mobilier. atlas : panneaux et plaques */
 export function furnitureMaterial(atlas, glass) {
@@ -93,12 +94,12 @@ export function cableMesh(ctx, segs) { const n = segs.length, A = new Float32Arr
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFin, vCote;').replace('#include <map_fragment>', 'diffuseColor.rgb *= 1. + 1.6*max(vCote*.6 + .2, 0.); diffuseColor.a = vFin;'); };
   m.customProgramCacheKey = () => 'cables'; const o = new THREE.Mesh(g, m); o.name = 'cables'; o.renderOrder = 2; const size = new THREE.Vector2(); o.onBeforeRender = (r, s, c) => { r.getDrawingBufferSize(size); px.value = 2 * Math.tan((c.fov || 65) * Math.PI / 360) / size.y; }; return o; }
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
-const tex = (c, srgb = true, rep = true) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
+const tex = (c, srgb = true, rep = true) => { const t = jetable(new THREE.CanvasTexture(c)); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
 let sd = 7; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
 /** atlas : plaques de rue + panneaux. rect(nom) -> [u, v, du, dv] */
 export function signAtlas(names) {
-  const W = 2048, rows = Math.ceil(names.length / 6) * 170, Hc = rows + 2048, [c, g] = canvas(W, Hc), map = new Map(), put = (k, x, y, w, h) => map.set(k, [(x + 1) / W, 1 - (y + h - 1) / Hc, (w - 2) / W, (h - 2) / Hc]);
-  g.fillStyle = '#888'; g.fillRect(0, 0, W, Hc); g.textAlign = 'center'; g.textBaseline = 'middle';
+  const W = 2048, rows = Math.ceil(names.length / 6) * 170, Hc = rows + 2048, ech = LITE ? .5 : 1, [c, g] = canvas(W * ech, Hc * ech), map = new Map(), put = (k, x, y, w, h) => map.set(k, [(x + 1) / W, 1 - (y + h - 1) / Hc, (w - 2) / W, (h - 2) / Hc]);
+  g.scale(ech, ech); g.fillStyle = '#888'; g.fillRect(0, 0, W, Hc); g.textAlign = 'center'; g.textBaseline = 'middle';
   const fit = (t, x, y, w, px, font, col) => { g.fillStyle = col; let s = px; do { g.font = font.replace('$', s); s -= 2; } while (g.measureText(t).width > w && s > 8); g.fillText(t, x, y); };
   const rr = (x, y, w, h, r, f) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = f; g.fill(); };
   const pw = 340, ph = 170; names.forEach((n, i) => { const x = (i % 6) * pw, y = Math.floor(i / 6) * ph; g.fillStyle = '#e9ecee'; g.fillRect(x, y, pw, ph); const gr = g.createLinearGradient(x, y, x + pw, y + ph); gr.addColorStop(0, '#1d3f8a'); gr.addColorStop(.5, '#23499b'); gr.addColorStop(1, '#183674'); rr(x + 7, y + 7, pw - 14, ph - 14, 6, gr); g.strokeStyle = '#e9ecee'; g.lineWidth = 3; g.beginPath(); g.roundRect(x + 14, y + 14, pw - 28, ph - 28, 4); g.stroke();

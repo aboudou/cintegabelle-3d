@@ -1,6 +1,7 @@
 // Matieres du sol : 13 couches de 2048 px (public/tex/ground_<nom>_c|h|n.webp, voir pipeline/ground_detail.py), assemblees et compressees par le GPU au chargement.
 //   tA = albedo (gamma 2) + relief, blocs BC3 ; tN = normale xy, blocs BC5. 145 Mo au lieu de 580. Sans ces formats : RGBA8 en 1024 px.
 import * as THREE from 'three';
+import { jetable } from '../core/lite.js';
 export const LAYERS = ['enrobe', 'fissure', 'fin', 'sable', 'galets', 'herbe', 'paves', 'pierre', 'bois', 'brique', 'moellon', 'feuilles', 'fonte'];
 const VS = `#version 300 es
 void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p*2. - 1., 0., 1.); }`;
@@ -26,8 +27,8 @@ uvec2 col(vec3 c[16]){ vec3 lo = vec3(1.), hi = vec3(0.), m = vec3(0.); for (int
 const FETCH = `ivec2 z = textureSize(a, lod), b = ivec2(gl_FragCoord.xy)*4; for (int i = 0; i < 16; i++) { vec4 t = texelFetch(a, min(b + ivec2(i & 3, i >> 2), z - 1), lod); `;
 const BC3 = HEAD + BLOCK + `void main(){ vec3 c[16]; float h[16]; ${FETCH} c[i] = t.rgb; h[i] = t.a; } o = uvec4(one(h), col(c)); }`, BC5 = HEAD + BLOCK + `void main(){ float x[16], y[16]; ${FETCH} x[i] = t.r; y[i] = t.g; } o = uvec4(one(x), one(y)); }`;
 /** renvoie { tA, tN, info: Float32Array (1/tuile, profondeur m, moyenne, relief moyen) par couche } ; image(nom, repli) charge une image, meta : ground_layers.json */
-export async function buildLayers(renderer, image, meta, low, aniso) {
-  const gl = renderer.getContext(), n = LAYERS.length, s3 = gl.getExtension('WEBGL_compressed_texture_s3tc'), rg = gl.getExtension('EXT_texture_compression_rgtc'), bc = !!(s3 && rg), S = low || !bc ? 1024 : 2048, lv = Math.log2(S) + 1, info = new Float32Array(n * 4), rgb = new Float32Array(n * 3);
+export async function buildLayers(renderer, image, meta, low, aniso, taille) {
+  const gl = renderer.getContext(), n = LAYERS.length, s3 = gl.getExtension('WEBGL_compressed_texture_s3tc'), rg = gl.getExtension('EXT_texture_compression_rgtc'), bc = !!(s3 && rg), S = taille || (low || !bc ? 1024 : 2048), lv = Math.log2(S) + 1, info = new Float32Array(n * 4), rgb = new Float32Array(n * 3);
   const prog = f => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error('ground_tex ' + gl.getShaderInfoLog(h)); gl.attachShader(p, h); gl.deleteShader(h); } gl.linkProgram(p); return { p, u: k => gl.getUniformLocation(p, k) }; };
   const arr = f => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, lv, f, S, S, n); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR); const e = gl.getExtension('EXT_texture_filter_anisotropic'); if (e) gl.texParameterf(gl.TEXTURE_2D_ARRAY, e.TEXTURE_MAX_ANISOTROPY_EXT, aniso); return t; };
   while (gl.getError()) { /* erreurs laissees par d'autres */ }
@@ -54,5 +55,5 @@ export async function buildLayers(renderer, image, meta, low, aniso) {
   const wrap = t => { const x = new THREE.ExternalTexture(t); x.isDataArrayTexture = true; return x; }; return { tA: wrap(A), tN: wrap(N), info, rgb, bc, size: S };
 }
 /** trames : 9 images grises empilees -> tableau RGBA de 3 couches (vagues, nuages, distances) */
-export function buildNoise(img, aniso) { const n = 1024, c = new OffscreenCanvas(n, n * 9), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, n, n * 9).data, o = new Uint8Array(n * n * 12), k = n * n; for (let l = 0; l < 3; l++) for (let j = 0; j < 3; j++) for (let i = 0, a = (l * 3 + j) * k * 4, b = l * k * 4 + j; i < k; i++, a += 4, b += 4) { o[b] = d[a]; if (!j) o[b + 3] = 255; }
-  const t = new THREE.DataArrayTexture(o, n, n, 3); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t; }
+export function buildNoise(img, aniso) { const n = img.height / 9 | 0, c = new OffscreenCanvas(n, n * 9), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, n, n * 9).data, o = new Uint8Array(n * n * 12), k = n * n; for (let l = 0; l < 3; l++) for (let j = 0; j < 3; j++) for (let i = 0, a = (l * 3 + j) * k * 4, b = l * k * 4 + j; i < k; i++, a += 4, b += 4) { o[b] = d[a]; if (!j) o[b + 3] = 255; }
+  const t = jetable(new THREE.DataArrayTexture(o, n, n, 3)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t; }
