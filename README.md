@@ -69,7 +69,7 @@ Ouvrez une [issue](https://github.com/aboudou/cintegabelle-3d/issues) avec le no
 
 Les fichiers de `public/data` dérivés d'OpenStreetMap restent sous ODbL. Les crédits affichés dans l'application doivent rester visibles.
 
-Le code n'a pas encore de licence : sans elle, sa réutilisation n'est pas autorisée par défaut.
+Le code est sous [licence MIT](LICENSE). Elle ne couvre pas les données ci-dessus, qui gardent chacune leur licence.
 
 ## Développer
 
