@@ -23,7 +23,7 @@ Projet personnel, sans lien avec la commune, l'IGN ou la SNCF.
 - **« Voir en vrai » :** ouvre Google Street View au même endroit, pour comparer.
 
 ### Matériel
-Prévu pour un ordinateur récent avec une bonne carte graphique. Le premier chargement est long : le site complet pèse environ 180 Mo. Si l'image saccade, choisir **Réglages > Qualité > Fluide** ; c'est le réglage par défaut sur téléphone et tablette. Testé seulement avec Chrome sur Mac.
+Prévu pour un ordinateur récent avec une bonne carte graphique. Le premier chargement est long : environ 140 Mo sur ordinateur, 100 Mo sur téléphone. Mieux vaut éviter le réseau mobile. Si l'image saccade, choisir **Réglages > Qualité > Fluide** ; c'est le réglage par défaut sur téléphone et tablette. Testé seulement avec Chrome sur Mac.
 
 ## Ce qui est réel, ce qui est supposé
 
