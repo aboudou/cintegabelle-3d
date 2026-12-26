@@ -32,6 +32,7 @@ Zone détaillée de 2 km × 2 km centrée sur le bourg (rives de l'Ariège, pont
 | Végétation et mobilier | `src/world/vegetation*.js`, `src/world/furniture*.js`, `pipeline/vegetation*.py` | arbres LiDAR, haies, clôtures, bancs, plaques de rue |
 | Ciel et lumière | `src/world/sky*.js`, `src/world/streetlights*.js` | soleil réel, crépuscule, nuit, ombres, lampadaires, post-traitement |
 | Vie | `src/life/*` | voitures (sens uniques, priorités), piétons, voitures garées |
+| Mode 2077 | `src/cyber/*` | chargé à la demande ; onde `uCy` (etat.js) lue par les façades, le TER et le décor ; voitures calées sur `TYPES` |
 | Commandes et interface | `src/player/*`, `src/ui/*` | marche, collisions, tactile, heure, carte, crédits |
 
 ## 4. Contrat technique (à respecter par tous)

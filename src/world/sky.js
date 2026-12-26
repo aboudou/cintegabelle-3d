@@ -33,6 +33,9 @@ export async function create(ctx) {
   const S = { elev: 0, light: new THREE.Vector3(0, 1, 0), moonDir: new THREE.Vector3(), moonElev: 0, moonK: 0, exposure: 1, ambient: new THREE.Color(), envUpdates: 0, farUpdates: 0 };
   // Etat du ciel : couverture, part de soleil direct, gris du ciel, portee et puissance de la brume, epaisseur du brouillard, sol mouille
   const SKIES = { clair: { cov: .27, ci: .55, sun: 1, amb: 1, grey: 0, range: 3100, power: 1.55, fog: 0, wet: 0, thick: 1050 }, nuageux: { cov: .74, ci: .9, sun: .9, amb: .92, grey: .55, range: 2300, power: 1.4, fog: 0, wet: 0, thick: 1250 }, brouillard: { cov: .5, ci: .6, sun: .02, amb: 1.25, grey: .85, range: 105, power: 1.45, fog: 1, wet: .3, thick: 1000 } };
+  for (const k in SKIES) SKIES[k].cy = 0;
+  // Mode 2077 : memes temps, sous le smog d'une megapole (cy : lueur de la ville, voir cite())
+  const CYBER = { clair: { cov: .38, sun: .8, grey: .45, range: 900, power: 1.25, wet: .45, cy: 1 }, nuageux: { cov: .85, sun: .5, grey: .75, range: 330, power: 1.12, wet: 1, cy: 1 }, brouillard: { range: 120, wet: .8, cy: 1 } }; let cyber = false;
   const wxName = SKIES[params.get('weather')] ? params.get('weather') : 'clair', W = { ...SKIES[wxName] }, goal = { ...W }; let wx = wxName, wetSet = params.has('wet') ? +params.get('wet') : null; if (wetSet !== null) W.wet = goal.wet = wetSet; ctx.uniforms.wet ||= { value: W.wet };
   const fogOpt = { range: 1, power: 1, mist: 1 }, bump = (e, a, b, c, d) => smoothstep(e, a, b) * (1 - smoothstep(e, c, d));
   const river = Math.min(...(data.water || []).flatMap(w => (w.pts || w.ring || []).map(p => p.length > 2 ? p[1] : 1e9)), 1e9), y0 = river < 1e8 ? river : ctx.groundHeight(70, 140);
@@ -40,7 +43,9 @@ export async function create(ctx) {
   const la = data.meta.lat * RAD, v = new THREE.Vector3(), eU = { x: 0, y: 0, z: 0 };
   const AMB = low ? 3.1 : 2.6;   // les nuages clairs et le ciel reel remplissent plus les ombres qu'une atmosphere pure
   const NIGHT = [.029, .041, .065], GLOW = [.022, .015, .009];
-  const sample = (d, k, out) => { out[0] = out[1] = out[2] = 0; at.add(d, time.sunDir, S.elev, 1, out); if (S.moonK > 0) at.add(d, S.moonDir, S.moonElev, S.moonK, out); for (let c = 0; c < 3; c++) out[c] += k * NIGHT[c] * (.55 + .9 * Math.exp(-Math.max(d.y, 0) * 9)); return out; };
+  /** lueur de la ville : voile vert-bleu partout, dome lumineux de Toulouse au nord-nord-ouest (33 km) ; meme formule dans sky-dome.js */
+  const cite = (d, k, o) => { const y = Math.max(d.y, 0), a = Math.atan2(d.z, d.x) + 1.787, q = Math.atan2(Math.sin(a), Math.cos(a)), b = .30 + 1.5 * Math.exp(-y * 4.5), m = Math.exp(-((q / .85) ** 2) - y * 4.6), j = Math.exp(-((q / .36) ** 2) - y * 11); o[0] += k * (.010 * b + .140 * m + .44 * j); o[1] += k * (.034 * b + .056 * m + .225 * j); o[2] += k * (.037 * b + .092 * m + .155 * j); };
+  const sample = (d, k, out) => { out[0] = out[1] = out[2] = 0; at.add(d, time.sunDir, S.elev, 1, out); if (S.moonK > 0) at.add(d, S.moonDir, S.moonElev, S.moonK, out); for (let c = 0; c < 3; c++) out[c] += k * NIGHT[c] * (.55 + .9 * Math.exp(-Math.max(d.y, 0) * 9)); if (W.cy > 0 && k > 0) cite(d, k * W.cy, out); return out; };
 
   const sh = Array.from({ length: 9 }, () => new THREE.Vector3());
   let lastH = NaN, lastD = NaN;
@@ -68,10 +73,10 @@ export async function create(ctx) {
     at.sunColor(Math.max(e, -.4), c3); u.sunCol.value.setRGB(...c3).multiplyScalar(16); at.cloudSun(e, c3); const cs = 1 / (1 + lum(c3) * .04); u.cloudSun.value.setRGB(c3[0] * cs, c3[1] * cs, c3[2] * cs).multiplyScalar(.62);
     u.cloudAmb.value.copy(S.ambient).multiplyScalar(.42); u.cloudMoon.value.setRGB(.7, .84, 1).multiplyScalar(mk * .5); u.moonCol.value.setRGB(1, .97, .9).multiplyScalar(mk * 1.7); u.night.value.setRGB(NIGHT[0], NIGHT[1], NIGHT[2]).multiplyScalar(n); u.uStars.value = 1 - smoothstep(e, -13, -5);
     // Brouillard : couleur de l'horizon par azimut ; par temps couvert, gris-bleu lumineux tire de l'ambiance
-    const al = (gr * .3 + gg * .6 + gb * .1) * k * (1.02 + .2 * W.fog), haze = [al * .93, al * .985, al * 1.06]; u.uFog.value.set(haze[0], haze[1], haze[2], W.fog * 2.2);
+    const al = (gr * .3 + gg * .6 + gb * .1) * k * (1.02 + .2 * W.fog), smog = W.cy * (1 - n), haze = [al * (.93 + .13 * smog), al * (.985 - .01 * smog), al * (1.06 - .3 * smog)]; if (W.cy > 0) { const q = W.cy * n; haze[0] *= 1 - .34 * q; haze[1] *= 1 - .02 * q; haze[2] *= 1 - .08 * q; } u.uCity.value = W.cy * n; u.uFog.value.set(haze[0], haze[1], haze[2], W.fog * 2.2);
     let fr = 0, fg = 0, fb = 0; for (let i = 0; i < NAZ; i++) { const a = (i - NAZ) / NAZ * 2 * Math.PI; eU.x = Math.cos(a) * .9997; eU.z = Math.sin(a) * .9997; eU.y = .022; sample(eU, n, c3); for (let c = 0; c < 3; c++) c3[c] += (haze[c] - c3[c]) * Math.max(W.fog, W.grey * .8); const q = 1 / (1 + Math.max(0, lum(c3) - 1.2) * .25); for (let c = 0; c < 3; c++) skyG[(HORIZON + i) * 4 + c] = c3[c] * q + GLOW[c] * n * .25; fr += c3[0]; fg += c3[1]; fb += c3[2]; }
     scene.fog.color.setRGB(fr / NAZ, fg / NAZ, fb / NAZ);
-    const am = 1 - smoothstep(time.hours, 11, 13), mist = (bump(e, -9, -1, 4, 16) * am + .12 * n) * fogOpt.mist;
+    const am = 1 - smoothstep(time.hours, 11, 13), mist = (bump(e, -9, -1, 4, 16) * am + .12 * n) * fogOpt.mist * (1 + .5 * W.cy);
     skyG[0] = 1; skyG[1] = W.range * fogOpt.range; skyG[2] = W.power * fogOpt.power; const cold = low ? 0 : 1 - bump(time.day, 60, 130, 235, 285); skyG[4] = .0016 * mist * (1 + 2.2 * cold); skyG[5] = y0; skyG[6] = 14 - 4 * cold; S.exposure = at.X[Math.round(uOf(e) * (at.X.length - 1))];
   };
 
@@ -117,7 +122,7 @@ export async function create(ctx) {
   };
 
   const rot = new THREE.Matrix4(), axis = new THREE.Vector3(0, Math.sin(la), -Math.cos(la));
-  let live = false; const goalOf = () => Object.assign(goal, SKIES[wx], wetSet === null ? null : { wet: wetSet }, cloudSet === null ? null : { cov: cloudSet }); let cloudSet = null;
+  let live = false; const goalOf = () => Object.assign(goal, SKIES[wx], cyber ? CYBER[wx] : null, wetSet === null ? null : { wet: wetSet }, cloudSet === null ? null : { cov: cloudSet }); let cloudSet = null;
   const update = dt => {
     u.uTime.value += dt + (time.speed || 0) * dt * 3; let dirty = false;
     for (const k in goal) if (W[k] !== goal[k]) { const q = 1 - Math.exp(-dt * .9); W[k] = k === 'range' ? Math.exp(Math.log(W[k]) + (Math.log(goal[k]) - Math.log(W[k])) * q) : W[k] + (goal[k] - W[k]) * q; if (Math.abs(W[k] - goal[k]) < 1e-3 * (1 + Math.abs(goal[k]))) W[k] = goal[k]; dirty = true; }
@@ -125,11 +130,12 @@ export async function create(ctx) {
     const cu = clouds.uniforms; cu.uCov.value = W.cov; cu.uCi.value = W.ci; cu.uThick.value = W.thick; clouds.update(u.uTime.value, S.elev > -4 ? time.sunDir : S.moonDir, dirty || time.speed > 2);
     ctx.uniforms.wet.value = skyG[20] = W.wet; skyG[21] = u.uTime.value % 1e4; skyG.set([S.light.x, S.light.y, S.light.z, (S.elev > -2 ? .3 + .62 * smoothstep(S.elev, 1, 14) : .5) * (1 - W.fog)], 24);
     if (!low && live && params.get('gi') !== '0') gi.update();
-    D.starMat.uniforms.uPx.value = renderer.getPixelRatio() * (post ? post.scale * .95 : 1); shadows(); environment(performance.now()); live = !!ctx.modules.sky; post?.setPhoto(document.documentElement.classList.contains('cg-photo') || params.get('photo') === '1');
+    D.starMat.uniforms.uPx.value = renderer.getPixelRatio() * (post ? post.scale * .95 : 1); if (W.cy > 0) skyG[1] = W.range * fogOpt.range * (1 + W.cy * clamp((camera.position.y - ctx.groundHeight(camera.position.x, camera.position.z) - 8) / 22, 0, 5));   // vu du ciel, le smog s'ouvre
+    shadows(); environment(performance.now()); live = !!ctx.modules.sky; post?.setPhoto(document.documentElement.classList.contains('cg-photo') || params.get('photo') === '1');
   };
   update(0); if (post) ctx.render = post.render;
   const refresh = () => { lastH = NaN; };
-  return { update, sun, far, state: S, post, uniforms: u, skyG, gi, clouds,
+  return { update, sun, far, state: S, /** ciel de 2077 */ setCyber(on, instant) { cyber = on; goalOf(); if (instant) { Object.assign(W, goal); clouds.reset(); refresh(); } }, get city() { return W.cy; }, post, uniforms: u, skyG, gi, clouds,
     /** etat du ciel : 'clair' | 'nuageux' | 'brouillard' (transition douce) ; instant = sans transition */
     setWeather(name, instant) { if (!SKIES[name]) return wx; wx = name; cloudSet = null; goalOf(); if (instant) { Object.assign(W, goal); clouds.reset(); refresh(); } return wx; }, get weather() { return wx; }, weathers: Object.keys(SKIES),
     /** sol mouille 0..1 (null : suit l'etat du ciel) */ setWet(v) { wetSet = v; goalOf(); },

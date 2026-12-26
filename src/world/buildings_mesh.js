@@ -1,6 +1,7 @@
 // Constructeur de maillage fusionne + materiau unique (texture array) des batiments.
 import * as THREE from 'three';
 import { jetable } from '../core/lite.js';
+import { CYG, CYFAC, cyUniforms } from '../cyber/etat.js';
 export const L = { BRICK: 0, BRICK_OLD: 1, GALET: 2, MOELLON: 3, ENDUIT: 4, ENDUIT_OLD: 5, PARPAING: 6, BARDAGE: 7, CANAL: 8, ROMANE: 9, TOLE: 10, GRAVIER: 11, VOLET: 12, PERSIENNE: 13, PORTE: 14, GARAGE: 15, PORTAIL: 16, LISSE: 17, GENOISE: 18, METAL: 19,
   LAMES: 20, MADRIER: 21, PARPAING_PEINT: 22, VOLET_ROULANT: 23, GRATTE: 24, PIERRE: 25, PERSIENNES: 26, BOIS: 27, BOISL: 28,
   VERRE: 34, LAMPE: 35, VERRE_NU: 36, VITRE: 30, VITRE_MOD: 31, VITRINE: 32, VITRAIL: 33 };
@@ -84,35 +85,37 @@ export async function makeMaterial(ctx) { return ctx.quality === 'low' ? lowMate
 async function lowMaterial(ctx) {
   const an = Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy()), b = ctx.baseUrl + 'tex/', [alb, nrm] = await Promise.all([strip(b + 'buildings_alb.webp', THREE.SRGBColorSpace, an), strip(ctx.texUrl + 'buildings_nrm.webp', THREE.NoColorSpace, an)]);
   const U = { tAlb: { value: alb }, tNrm: { value: nrm }, uNight: ctx.uniforms.night, uLit: { value: 0 }, uShop: { value: 1 } }, m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, U);
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, U); cyUniforms(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-attribute vec4 aCol; attribute vec4 aAux; varying vec2 vUvB; varying vec3 vCol; varying vec3 vWP; varying vec2 vAux; flat varying float vLay; flat varying float vSeed;`).replace('#include <begin_vertex>', `#include <begin_vertex>
-vUvB = uv; vCol = aCol.rgb; vWP = position; vAux = aAux.yz * .01; vLay = aAux.x > 23.5 && aAux.x < 29.5 ? (aAux.x < 24.5 ? 4. : aAux.x < 25.5 ? 17. : aAux.x < 26.5 ? 20. : 7.) : aAux.x; vSeed = aAux.w / 32000.;`);
+attribute vec4 aCol; attribute vec4 aAux; attribute vec2 aFac; varying vec2 vUvB; varying vec3 vCol; varying vec3 vWP; varying vec2 vAux; flat varying float vLay; flat varying float vSeed; flat varying float vEgl;`).replace('#include <begin_vertex>', `#include <begin_vertex>
+vUvB = uv; vCol = aCol.rgb; vWP = position; vAux = aAux.yz * .01; vLay = aAux.x > 23.5 && aAux.x < 29.5 ? (aAux.x < 24.5 ? 4. : aAux.x < 25.5 ? 17. : aAux.x < 26.5 ? 20. : 7.) : aAux.x; vSeed = aAux.w / 32000.; vEgl = aFac.y;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 precision highp sampler2DArray; uniform sampler2DArray tAlb, tNrm; uniform float uNight, uLit, uShop;
-varying vec2 vUvB; varying vec3 vCol; varying vec3 vWP; varying vec2 vAux; flat varying float vLay; flat varying float vSeed;
+varying vec2 vUvB; varying vec3 vCol; varying vec3 vWP; varying vec2 vAux; flat varying float vLay; flat varying float vSeed; flat varying float vEgl;
 float h1(float n){ return fract(sin(n*127.1+3.7)*43758.5453); } float h2(vec2 p){ p=fract(p*vec2(.1031,.1030)+.13); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x*7.31+p.y*3.17); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
 float band(float d,float w,float a){ return 1.-smoothstep(w-a,w+a,abs(d)); }
-vec3 bEmi; vec3 bNrm; float bRgh;`).replace('#include <map_fragment>', `
+${CYG}${CYFAC}
+vec3 bEmi; vec3 bNrm; float bRgh, bAo2=1.;`).replace('#include <map_fragment>', `
 bEmi=vec3(0.); vec3 uvl=vec3(vUvB,min(vLay,23.)); vec3 al=texture(tAlb,uvl).rgb, nt=texture(tNrm,uvl).xyz; bNrm=vec3(nt.xy*2.-1.,1.); bRgh=nt.z; vec3 tint=pow(vCol,vec3(2.2)), base;
 if(vLay>4.5&&vLay<5.5){ float k=smoothstep(.52,.70,vn(vec2(vWP.x*.7+vWP.z*.71+vSeed*50.,vWP.y)*.42)); al=mix(texture(tAlb,vec3(vUvB,4.)).rgb,al,k); nt=mix(texture(tNrm,vec3(vUvB,4.)).xyz,nt,k); bNrm=vec3(nt.xy*2.-1.,1.); }
 base=al*tint;
 vec3 gx=dFdx(vWP), gy=dFdy(vWP); vec2 ux=dFdx(vUvB), uy=dFdy(vUvB); vec3 wN=normalize(cross(gx,gy)); vec3 wV=normalize(cameraPosition-vWP); if(dot(wN,wV)<0.) wN=-wN;
 if(vLay<29.5){ float al2=vWP.x*.7+vWP.z*.71, vert=1.-abs(wN.y); float mac=vn(vec2(al2,vWP.y)*.45)*.6+vn(vec2(al2,vWP.y)*1.7)*.4;
   if(vLay<7.5){ base*=.90+.2*mac; float g=smoothstep(1.1,0.,vAux.x+.5*mac-.25); base*=mix(vec3(1.),vec3(.66,.64,.58),g*.75); float st=vn(vec2(al2*4.,vWP.y*.35+vSeed*9.)); base*=1.-.30*smoothstep(1.7,0.,vAux.y)*smoothstep(.35,.9,st); }
-  else if(vLay<11.5){ float r=vn(vWP.xz*.5)*.6+vn(vWP.xz*2.3)*.4; base*=.84+.32*r; } }
+  else if(vLay<11.5){ float r=vn(vWP.xz*.5)*.6+vn(vWP.xz*2.3)*.4; base*=.84+.32*r; }
+  if(uCy.z>0.&&vEgl<98.){ float ck=cyAt(vWP); if(ck>0.||uCy.w>0.) cyMur(ck,vWP,vUvB*2.52,vAux.x,vAux.y,vec2(9.),vSeed,int(vLay+.5),uNight,base,bRgh,bNrm,bAo2,bEmi); } }
 else if(vLay>34.5&&vLay<35.5){ base=tint; bRgh=.5; bNrm=vec3(0,0,1); bEmi=tint*vec3(1.,.82,.6)*uNight*2.2; }
 else { vec2 sz=max(vAux,vec2(.1)), p=vUvB*sz, fw=max(fwidth(p)*.75,vec2(.002)); vec3 T=normalize(cross(vec3(0,1,0),wN)); vec3 vt=vec3(dot(wV,T),wV.y,max(dot(wV,wN),.15)); vec2 par=vec2(-vt.x,vt.y)/vt.z;
   float wood=1.-smoothstep(.05-fw.x,.05+fw.x,min(p.x,sz.x-p.x)); wood=max(wood,1.-smoothstep(.055-fw.y,.055+fw.y,min(p.y,sz.y-p.y))); float shop=step(31.5,vLay)*step(vLay,32.5), sta=step(32.5,vLay)*step(vLay,33.5), un=step(33.5,vLay);
   float nc=shop>.5?max(1.,floor(sz.x/1.35+.5)):(sz.x<.72?1.:max(2.,floor(sz.x/.72+.5))); if(un>.5) nc=1.; float cx=fract(p.x/sz.x*nc); cx=min(cx,1.-cx)*sz.x/nc; if(nc>1.5) wood=max(wood,1.-smoothstep(.04-fw.x,.04+fw.x,cx));
   if(vLay<30.5){ float nr=max(2.,floor(sz.y/.44+.5)); float cy=fract(p.y/sz.y*nr); cy=min(cy,1.-cy)*sz.y/nr; wood=max(wood,.95*(1.-smoothstep(.013-fw.y,.013+fw.y,cy))); }
-  vec2 q=p+par*.22; float lit=step(h1(vSeed*91.),uLit); vec3 warm=mix(vec3(1.,.55,.22),vec3(1.,.74,.45),h1(vSeed*17.)); vec3 room=vec3(.022,.021,.02)+.02*h1(vSeed*5.); float glow;
-  if(shop>.5){ vec2 c=vec2(p+par*.7)*vec2(6.5,2.1); vec2 ci=floor(c), cf=fract(c); float it=h2(ci+floor(vSeed*77.)); vec3 ic=mix(vec3(.62,.50,.36),vec3(h2(ci+3.),h2(ci+7.),h2(ci+11.)),.35); float sh=step(.93-.62*it,cf.y)*step(cf.y,.93)*step(.10,cf.x)*step(cf.x,.92)*step(.18,it); float bd=step(.93,cf.y); room=mix(vec3(.030,.027,.024),ic*.13,sh)+bd*vec3(.05,.04,.03); it=max(it*sh,.35*bd); warm=vec3(1.,.82,.6); glow=(.32+.8*it)*(.6+.4*vUvB.y); lit=uShop; }
+  vec2 q=p+par*.22; float lit=step(h1(vSeed*91.),uLit); float ck=cyAt(vWP); vec3 warm=mix(mix(vec3(1.,.55,.22),vec3(1.,.74,.45),h1(vSeed*17.)),cyFen(vSeed),ck); vec3 room=vec3(.022,.021,.02)+.02*h1(vSeed*5.); float glow;
+  if(shop>.5){ vec2 c=vec2(p+par*.7)*vec2(6.5,2.1); vec2 ci=floor(c), cf=fract(c); float it=h2(ci+floor(vSeed*77.)); vec3 ic=mix(vec3(.62,.50,.36),vec3(h2(ci+3.),h2(ci+7.),h2(ci+11.)),.35); float sh=step(.93-.62*it,cf.y)*step(cf.y,.93)*step(.10,cf.x)*step(cf.x,.92)*step(.18,it); float bd=step(.93,cf.y); room=mix(vec3(.030,.027,.024),ic*.13,sh)+bd*vec3(.05,.04,.03); it=max(it*sh,.35*bd); warm=mix(vec3(1.,.82,.6),cyAcc(vSeed+.2)*1.5+.35,ck); glow=(.32+.8*it)*(.6+.4*vUvB.y); lit=uShop; }
   else { float cu=vLay>35.5?1.:h1(vSeed*33.), ed=abs(q.x/sz.x-.5)*2.; float fold=.8+.2*sin(q.x*46.+vSeed*40.); float cur=cu<.45?smoothstep(.45,.52,ed)*fold:cu<.72?fold*(.75+.25*step(.5,vUvB.y)):0.; room+=cur*vec3(.30,.285,.25); glow=.42+.5*cur+.25*(1.-vUvB.y); if(cu>.72){ float obj=step(.62,vUvB.y+.12*vn(q*5.)); glow*=1.-.45*obj; } }
   vec3 R=reflect(-wV,wN); vec3 sky=R.y>0.?mix(vec3(.78,.84,.9),vec3(.22,.42,.74),sqrt(R.y)):mix(vec3(.55,.52,.47),vec3(.2,.19,.17),min(1.,-R.y*2.)); sky*=.8+.35*vn(R.xz*3.+R.y*5.+vSeed); float fr=.07+.93*pow(1.-max(dot(wV,wN),0.),5.);
   if(sta>.5){ vec2 d=vec2(p.x+p.y*.6,p.x-p.y*.6)*5.5; vec2 di=floor(d); vec2 df=abs(fract(d)-.5); float ld=smoothstep(.43,.47,max(df.x,df.y)); float hh=h2(di+floor(vSeed*50.)); vec3 g=hh<.35?vec3(.10,.16,.36):hh<.6?vec3(.36,.08,.06):hh<.8?vec3(.38,.28,.08):vec3(.14,.24,.16); room=mix(g*.35,vec3(.03),ld); float mu=band(p.x-sz.x*.5,.07,fw.x); if(sz.x>1.) wood=max(wood,mu); warm=mix(g*2.4,vec3(0.),ld); glow=.5; lit=.35*step(uLit,.9); }
-  base=mix(room,tint*.9,wood); bRgh=mix(.07,.6,wood); bEmi=(1.-wood)*(sky*fr*.75*(1.-uNight)+warm*glow*lit*uNight*1.5)+wood*tint*warm*lit*uNight*.10*shop; bNrm=vec3(0,0,1); }
+  base=mix(room,tint*mix(vec3(.9),vec3(.12,.14,.16),ck),wood); bRgh=mix(.07,.6,wood); bEmi=(1.-wood)*(sky*fr*.75*(1.-uNight)+warm*glow*lit*uNight*1.5)+wood*tint*warm*lit*uNight*.10*shop; bNrm=vec3(0,0,1); }
 diffuseColor.rgb=base;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=bRgh;').replace('#include <normal_fragment_maps>', `
 { vec3 q0=dFdx(-vViewPosition), q1=dFdy(-vViewPosition); vec3 q1p=cross(q1,normal), q0p=cross(normal,q0); vec3 T=q1p*ux.x+q0p*uy.x, Bv=q1p*ux.y+q0p*uy.y; float det=max(dot(T,T),dot(Bv,Bv)); float sc=det==0.?0.:inversesqrt(det);
   bNrm.z=sqrt(max(.05,1.-dot(bNrm.xy,bNrm.xy))); normal=normalize(T*sc*bNrm.x-Bv*sc*bNrm.y+normal*bNrm.z); }`).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=bEmi;');

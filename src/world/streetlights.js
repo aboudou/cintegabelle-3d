@@ -61,17 +61,21 @@ export async function create(ctx) {
   for (const b of eg) if (b.h > 25) { const n = b.ring.length, cx = b.ring.reduce((a, p) => a + p[0], 0) / n, cz = b.ring.reduce((a, p) => a + p[1], 0) / n, rb = Math.max(...b.ring.map(p => Math.hypot(p[0] - cx, p[1] - cz)));
     for (let k = 0; k < 6; k++) { const a = k / 6 * 2 * Math.PI + .4, X = cx + Math.cos(a) * (rb + 9), Z = cz + Math.sin(a) * (rb + 9), o = at(X, Z); if (o === b) continue; floods.push({ x: X, y: o ? o.gmin + o.h + .5 : ctx.groundHeight(X, Z) + .35, z: Z, az: a + Math.PI, tall: true }); } }
 
-  // --- texture de lumiere
-  const nCells = LAMP_GRID * LAMP_GRID, per = 2 + LAMP_VIS / 4, slots = Math.floor(LAMP_W / per), row0 = Math.ceil(nCells * 2 / LAMP_W), all = [...lamps, ...floods], hT = row0 + Math.ceil(all.length / slots), T = new Float32Array(LAMP_W * hT * 4).fill(-1), grid = Array.from({ length: nCells }, () => []);
-  all.forEach((l, n) => {
-    const base = (row0 + Math.floor(n / slots)) * LAMP_W + n % slots * per, o = base * 4, isF = n >= lamps.length, R = l.R = isF ? (l.tall ? 46 : 34) : l.type === 4 ? 30 : 27;
-    T.set([l.x, l.y - (isF ? 0 : .12), l.z, isF ? .35 : l.delay * .7], o); T.set(isF ? [R, l.tall ? 1500 : 480, l.az, 1] : [R, [85, 95, 75, 95, 160, 80][l.type], 0, 0], o + 4);
-    if (!isF) for (let a = 0; a < LAMP_VIS; a++) { const c = Math.cos(a / LAMP_VIS * 2 * Math.PI), s = Math.sin(a / LAMP_VIS * 2 * Math.PI); let d = .2; for (; d < R; d += .3) { const b = at(l.x + c * d, l.z + s * d); if (b && b.gmin + b.h > l.y - 1.5) break; } T[o + 8 + a] = d; }
-    const i0 = Math.floor((l.x - R) / LAMP_CELL) + LAMP_GRID / 2, i1 = Math.floor((l.x + R) / LAMP_CELL) + LAMP_GRID / 2, j0 = Math.floor((l.z - R) / LAMP_CELL) + LAMP_GRID / 2, j1 = Math.floor((l.z + R) / LAMP_CELL) + LAMP_GRID / 2;
-    for (let j = Math.max(0, j0); j <= Math.min(LAMP_GRID - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(LAMP_GRID - 1, i1); i++) { const cx = (i + .5 - LAMP_GRID / 2) * LAMP_CELL, cz = (j + .5 - LAMP_GRID / 2) * LAMP_CELL, ex = Math.max(0, Math.abs(l.x - cx) - LAMP_CELL / 2), ez = Math.max(0, Math.abs(l.z - cz) - LAMP_CELL / 2), d = Math.hypot(ex, ez); if (d < R) grid[j * LAMP_GRID + i].push([d / R, base]); }
-  });
-  grid.forEach((c, i) => c.sort((a, b) => a[0] - b[0]).slice(0, 8).forEach(([, b], k) => { T[i * 8 + k] = b; }));
-  lampTex.dispose(); lampTex.image = { data: T, width: LAMP_W, height: hT }; lampTex.needsUpdate = true;
+  // --- texture de lumiere ; neons (mode 2077) : [{ x, y, z, R, I, c: [r, v, b] }], teinte codee dans le 3e nombre
+  const pack = c => c.reduce((s, v) => s * 256 + Math.max(1, Math.min(255, Math.round(v * 255))), 0), FROID = pack([.62, .95, 1]), SODIUM = pack([1, .58, .22]);
+  const bake = neons => {
+    const nCells = LAMP_GRID * LAMP_GRID, per = 2 + LAMP_VIS / 4, slots = Math.floor(LAMP_W / per), row0 = Math.ceil(nCells * 2 / LAMP_W), all = [...lamps, ...floods, ...(neons || [])], nF = lamps.length + floods.length, hT = row0 + Math.ceil(all.length / slots), T = new Float32Array(LAMP_W * hT * 4).fill(-1), grid = Array.from({ length: nCells }, () => []);
+    all.forEach((l, n) => {
+      const base = (row0 + Math.floor(n / slots)) * LAMP_W + n % slots * per, o = base * 4, isN = n >= nF, isF = !isN && n >= lamps.length, R = isN ? l.R : l.R = isF ? (l.tall ? 46 : 34) : l.type === 4 ? 30 : 27;
+      T.set([l.x, l.y - (isF ? 0 : .12), l.z, isN ? 0 : isF ? .35 : l.delay * .7], o); T.set(isN ? [R, l.I, pack(l.c), 0] : isF ? [R, l.tall ? 1500 : 480, l.az, 1] : [R, [85, 95, 75, 95, 160, 80][l.type], neons ? (centre(l.x, l.z) || l.delay > .5 ? FROID : SODIUM) : 0, 0], o + 4);
+      const pas = isN ? .45 : .3; if (isN && l.libre) T.fill(R, o + 8, o + 8 + LAMP_VIS); else if (!isF) for (let a = 0; a < LAMP_VIS; a++) { const c = Math.cos(a / LAMP_VIS * 2 * Math.PI), s = Math.sin(a / LAMP_VIS * 2 * Math.PI); let d = .2; for (; d < R; d += pas) { const b = at(l.x + c * d, l.z + s * d); if (b && b.gmin + b.h > l.y - 1.5) break; } T[o + 8 + a] = d; }
+      const i0 = Math.floor((l.x - R) / LAMP_CELL) + LAMP_GRID / 2, i1 = Math.floor((l.x + R) / LAMP_CELL) + LAMP_GRID / 2, j0 = Math.floor((l.z - R) / LAMP_CELL) + LAMP_GRID / 2, j1 = Math.floor((l.z + R) / LAMP_CELL) + LAMP_GRID / 2;
+      for (let j = Math.max(0, j0); j <= Math.min(LAMP_GRID - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(LAMP_GRID - 1, i1); i++) { const cx = (i + .5 - LAMP_GRID / 2) * LAMP_CELL, cz = (j + .5 - LAMP_GRID / 2) * LAMP_CELL, ex = Math.max(0, Math.abs(l.x - cx) - LAMP_CELL / 2), ez = Math.max(0, Math.abs(l.z - cz) - LAMP_CELL / 2), d = Math.hypot(ex, ez); if (d < R) grid[j * LAMP_GRID + i].push([d / R, base]); }
+    });
+    grid.forEach((c, i) => c.sort((a, b) => a[0] - b[0]).slice(0, 8).forEach(([, b], k) => { T[i * 8 + k] = b; }));
+    return { data: T, width: LAMP_W, height: hT };
+  };
+  const pose = image => { lampTex.dispose(); lampTex.image = image; lampTex.needsUpdate = true; }, jour = bake(null); let futur = null, cyber = false; pose(jour);
 
   // --- modeles detailles (outils du mobilier), en deux finesses ; genre « lueur » = verre lumineux. Repere : origine = point lumineux ramene a l'ancrage, +x vers la rue
   const IRON = 0x1b2420, GREY = 0x969ca0, LED = 0x5e6468, GLASS = 0xe9dfc8, PI = Math.PI, Q4 = PI / 4, K = new Kit();
@@ -107,17 +111,20 @@ export async function create(ctx) {
   // --- halos : un seul appel, taille minimale a l'ecran pour que les lampes lointaines restent visibles sans scintiller
   const hg = new THREE.InstancedBufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); hg.setIndex([0, 1, 2, 0, 2, 3]); hg.instanceCount = lamps.length;
   hg.setAttribute('aPos', new THREE.InstancedBufferAttribute(Float32Array.from(lamps.flatMap(l => [l.x, l.y - (l.type === 0 || l.type === 2 ? 0 : .02), l.z, l.delay])), 4));
-  const hm = new THREE.ShaderMaterial({ uniforms: { uLamp, uTint, uMist: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+  const hm = new THREE.ShaderMaterial({ uniforms: { uLamp, uTint, uMist: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, fog: false,
     vertexShader: `attribute vec4 aPos; uniform float uLamp; varying vec2 vQ; varying float vI; void main() { vQ = position.xy; float on = smoothstep( 0., .22, uLamp - aPos.w * .7 ); vec4 p = viewMatrix * vec4( aPos.xyz, 1. ); float d = - p.z, r = max( .62, d * .0042 ); vI = on * ( .62 * .62 ) / ( r * r ) * exp( - d / 1500. ); p.xy += position.xy * r; p.xyz *= 1. - min( .35 / max( d, .5 ), .5 ); gl_Position = on <= 0. ? vec4( 2., 2., 2., 1. ) : projectionMatrix * p; }`,
     fragmentShader: `uniform vec3 uTint; uniform float uMist; varying vec2 vQ; varying float vI; void main() { float r = length( vQ ); if ( r > 1. ) discard; float k = 1. - r; float g = k * k * k * .55 + exp( - r * r * 60. ) * 2.; gl_FragColor = vec4( uTint * g * vI * ( .8 + uMist ), 1. );\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` });
   const halo = new THREE.Mesh(hg, hm); halo.frustumCulled = false; halo.renderOrder = 20; halo.name = 'halos'; group.add(halo); scene.add(group);
 
   // --- allumage : autour du coucher du soleil, chaque lampe avec son propre retard
   const update = () => {
-    tri(); const p = 1 - THREE.MathUtils.smoothstep(time.sunElev, -5.5, .5); uLamp.value = p; halo.visible = p > 0; hm.uniforms.uMist.value = skyG[4] * 250;
+    tri(); const p = 1 - THREE.MathUtils.smoothstep(time.sunElev, -5.5, .5); uLamp.value = p; halo.visible = p > 0; hm.uniforms.uMist.value = skyG[4] * 250 + (cyber ? .8 : 0);
     // les lampes dominent moins tant que le ciel est clair (adaptation de l'oeil)
     const k = .55 + .45 * uniforms.night.value; skyG[8] = p > 0 ? 1 : 0; skyG[9] = p; skyG[12] = k; skyG[13] = .7 * k; skyG[14] = .4 * k; skyG[16] = 1.05 * k; skyG[17] = .7 * k; skyG[18] = .36 * k;
+    if (cyber) { skyG[12] = skyG[13] = skyG[14] = .62 * k; skyG[16] = .16 * k; skyG[17] = .50 * k; skyG[18] = .62 * k; }
   };
   update();
-  return { update, lamps: lamps.map(({ x, y, z, type }) => ({ x, y, z, type })), floods, group };
+  /** eclairage de 2077 : lampes froides ou au sodium, eglise cyan, plus une lumiere par enseigne (liste gardee pour les fois suivantes) ; null : retour a aujourd'hui */
+  const setCyber = neons => { cyber = !!neons; if (cyber) futur ||= bake(neons); pose(cyber ? futur : jour); uTint.value.setRGB(...(cyber ? [.55, .95, 1] : [1, .66, .32])); update(); };
+  return { update, setCyber, lamps: lamps.map(({ x, y, z, type }) => ({ x, y, z, type })), floods, group };
 }

@@ -22,6 +22,15 @@ Projet personnel, sans lien avec la commune, l'IGN ou la SNCF.
 - **Carte :** un clic pour aller où l'on veut, plus des visites rapides (mairie, église, pont, moulin, gare).
 - **« Voir en vrai » :** ouvre Google Street View au même endroit, pour comparer.
 
+### Mode 2077
+| | |
+|---|---|
+| ![La rue de la République en 2077](docs/images/2077-rue.jpg) | ![Le bourg et le halo de Toulouse en 2077](docs/images/2077-ciel.jpg) |
+
+Le bouton **2077** (touche N, ou `?annee=2077` dans l'adresse) transforme le village sous vos yeux : façades de béton et de métal, néons, voitures et engins volants, pluie, truite holographique au-dessus du pont. Le même bouton ramène en 2026.
+
+Les rues, les bâtiments et leurs volumes restent les vrais. Tout le reste est inventé, enseignes et marques comprises. L'ambiance s'inspire du jeu *Cyberpunk 2077*, sans en reprendre d'image, de logo ni de marque. Ce projet n'a aucun lien avec son éditeur.
+
 ### Matériel
 Prévu pour un ordinateur récent avec une bonne carte graphique. Le premier chargement est long : environ 140 Mo sur ordinateur et 65 Mo sur téléphone. Mieux vaut éviter le réseau mobile. Si l'image saccade, choisir **Réglages > Qualité > Fluide**.
 
@@ -87,6 +96,7 @@ npm run dev -- --open
 | `src/core` | démarrage, altitude, collisions, position du soleil |
 | `src/world` | sol, bâtiments, végétation, mobilier, ciel et rendu |
 | `src/life` | circulation, piétons, train |
+| `src/cyber` | mode 2077 : état et shaders, enseignes, décor, voitures, ciel |
 | `src/player`, `src/ui` | déplacement, carte, interface |
 | `public/data` | données préparées pour l'application |
 | `pipeline` | scripts Python et Node qui fabriquent ces données |

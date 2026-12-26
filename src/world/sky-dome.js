@@ -19,12 +19,13 @@ export function createDome(atmos, quality) {
   const u = {
     tA: { value: atmos.texA }, tB: { value: atmos.texB }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, moonDir: { value: new THREE.Vector3(0, 1, 0) }, uE: { value: new THREE.Vector2() }, uMoonK: { value: 0 },
     sunCol: { value: new THREE.Color() }, moonCol: { value: new THREE.Color() }, cloudSun: { value: new THREE.Color() }, cloudAmb: { value: new THREE.Color() }, cloudMoon: { value: new THREE.Color() }, night: { value: new THREE.Color() }, ground: { value: new THREE.Color() }, wall: { value: new THREE.Color() },
-    uNoise: { value: noiseTexture() }, uTime: { value: 0 }, uStars: { value: 0 }, uFog: { value: new THREE.Vector4() }, uEye: { value: new THREE.Vector3() }, uCloudK: { value: 1.45 }, ...cloudU };
+    uNoise: { value: noiseTexture() }, uTime: { value: 0 }, uStars: { value: 0 }, uFog: { value: new THREE.Vector4() }, uEye: { value: new THREE.Vector3() }, uCloudK: { value: 1.45 }, uCity: { value: 0 }, ...cloudU };
   const common = /* glsl */`
 precision highp sampler3D;
 uniform sampler3D tA, tB; uniform vec3 sunDir, moonDir, sunCol, moonCol, cloudSun, cloudAmb, cloudMoon, night, ground, wall; uniform vec2 uE; uniform float uMoonK, uCloudK;
-uniform sampler2D uNoise; uniform vec4 uFog; uniform float uTime; varying vec3 vDir;
+uniform float uCity; uniform sampler2D uNoise; uniform vec4 uFog; uniform float uTime; varying vec3 vDir;
 ${cloudMapGLSL}
+vec3 city( vec3 d, float nb ) { float y = max( d.y, 0. ), q = atan( d.z, d.x ) + 1.787; q = atan( sin( q ), cos( q ) ); return vec3( .010, .034, .037 ) * ( .30 + 1.5 * exp( - y * 4.5 ) ) + ( vec3( .140, .056, .092 ) * exp( - q * q * 1.384 - y * 4.6 ) + vec3( .44, .225, .155 ) * exp( - q * q * 7.716 - y * 11. ) ) * ( .62 + 1.25 * nb ); }
 vec3 skyHaze( vec3 d ) { return ground; }
 float phM( float c ) { const float g = .78, g2 = g * g; return 3. / 25.1327412 * ( 1. - g2 ) * ( 1. + c * c ) / ( ( 2. + g2 ) * pow( 1. + g2 - 2. * g * c, 1.5 ) ); }
 vec3 sky( vec3 d, vec3 l, float e ) {
@@ -50,13 +51,16 @@ void main() {
     c += sunCol * ( disc * ( .55 + .45 * sqrt( max( 0., 1. - r * r ) ) ) + .012 * exp( - r * .32 ) + .0016 * exp( - r * .06 ) * vec3( 1., .97, .88 ) );
   #endif
   // nuages (carte de sky-clouds.js) : le voile de l'horizon les fond dans le ciel
+  float nb = 0.;   // nuages eclaires par en dessous (halo de la ville)
   if ( d.y > .004 ) {
     vec4 m = cloudMap( d ); float a = m.b * smoothstep( .004, .05, d.y ); vec2 l = m.rg * m.rg;
+    nb = a * ( .35 + .65 * l.g );
     if ( a > .001 ) {
       float ph = .16 + .34 * min( phM( cs ), 2.6 ) + .05 * ( 1. - cs ); vec3 cl = cloudSun * l.r * ph * uCloudK + cloudAmb * ( .1 + .82 * l.g ) + cloudMoon * l.r * ( .2 + .5 * min( phM( cm ), 3. ) );
       c = mix( c, cl, a );
     }
   }
+  if ( uCity > 0. ) c = c * ( 1. - .55 * uCity ) + city( d, nb ) * uCity;
   // brouillard epais : le ciel s'y noie, plus clair vers le haut
   if ( uFog.w > 0. ) c = mix( c, uFog.rgb * ( .93 + .32 * smoothstep( -.05, .8, d.y ) ), 1. - exp( - uFog.w / ( up + .05 ) ) );
   // sous l'horizon : meme teinte que le brouillard, puis sol

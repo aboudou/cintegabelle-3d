@@ -1,6 +1,7 @@
 // Simulation de la circulation (sans rendu). Chaque vehicule suit un itineraire portail -> portail.
 import { rng, clamp, wrap, resample, obbDist, obbOverlap, curve, pick } from './common.js';
 import { route } from './network.js';
+import { CY } from '../cyber/etat.js';
 
 export const TYPES = {   // longueur, largeur, hauteur, porte-a-faux avant, empattement, vitesse max (m/s), acceleration
   berline: { len: 4.5, w: 1.8, fo: .88, wb: 2.68, vmax: 30, a: 1.7 }, citadine: { len: 3.9, w: 1.72, fo: .76, wb: 2.48, vmax: 30, a: 1.6 }, suv: { len: 4.42, w: 1.84, fo: .86, wb: 2.68, vmax: 30, a: 1.6 },
@@ -18,11 +19,11 @@ export class TrafficSim {
     for (const s of net.segs) { s.cross = []; for (const c of life.crossings) { let b = 2.6, k = -1; s.P.forEach((p, i) => { const d = Math.hypot(p[0] - c.x, p[1] - c.z); if (d < b) { b = d; k = i; } }); if (k >= 0) s.cross.push({ c, s: s.len * k / (s.P.length - 1) }); } }
     life.look(); this.fill(true);
   }
-  target() { return Math.round(this.max * this.density * curve(DENS, this.ctx.time.hours)); }
+  target() { return Math.round(this.max * this.density * (CY.on ? .9 : curve(DENS, this.ctx.time.hours))); }   // en 2077 la ville ne dort pas
   fill(initial) { for (let k = 0, n = this.target(); k < n * 6 && this.cars.length < n; k++) this.spawn(true, initial); }
 
   choose() {
-    const h = this.ctx.time.hours, r = this.rnd(), has = t => this.cars.filter(c => c.type === t).length;
+    const h = CY.on ? 12 : this.ctx.time.hours, r = this.rnd(), has = t => this.cars.filter(c => c.type === t).length;
     if (r < .06 && h > 7.5 && h < 19.5 && !has('tracteur')) return 'tracteur'; if (r > .94 && h > 6.4 && h < 20.5 && !has('bus')) return 'bus'; if (r > .84 && r < .92 && h > 7 && h < 20 && has('velo') < 2) return 'velo';
     return pick(this.rnd, ['citadine', 'citadine', 'crossover', 'crossover', 'suv', 'berline', 'break', 'electrique', 'micro', 'fourgon', 'fourgon', 'ancienne']);
   }

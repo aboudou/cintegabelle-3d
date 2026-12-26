@@ -7,10 +7,11 @@ import { makeVisits } from './visits.js';
 
 const CREDITS = '© IGN – LiDAR HD, BD TOPO, BD ORTHO, PCRS (Licence Ouverte 2.0) ; © contributeurs OpenStreetMap (ODbL)';
 const I = { clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.4 2"/>', map: '<path d="M9 4 3.5 6.2v13.6L9 17.6l6 2.4 5.5-2.2V4.2L15 6.4 9 4zM9 4v13.6M15 6.4V20"/>', eye: '<path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>', bird: '<path d="M2.5 9.5c4-2.6 7-1.6 9.5 3 2.5-4.6 5.5-5.6 9.5-3"/><path d="M8 18.5h8"/>', walk: '<circle cx="13" cy="4.6" r="1.8"/><path d="m8 21 3-6.2-1.2-5.3L6.6 11v3.2M11 14.8l3.6 2.4L15.6 21M9.8 9.5l3-1.2 2 3.2 3 1"/>', gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', photo: '<path d="M4 8h3.4l1.4-2.2h6.4L16.6 8H20v10.5H4z"/><circle cx="12" cy="13" r="3.2"/>', close: '<path d="m6 6 12 12M18 6 6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', up: '<path d="m6 14.5 6-6 6 6"/>', down: '<path d="m6 9.5 6 6 6-6"/>' };
-const icon = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const icon = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${n === 'cyber' ? ANNEE : I[n]}</svg>`;
 const hm = h => { const m = Math.floor(h * 60 + 1e-6) % 1440; return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
 const dayText = d => new Date(Date.UTC(2026, 0, d)).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const store = { get(k, d) { try { const v = localStorage.getItem('cg.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem('cg.' + k, JSON.stringify(v)); } catch { /* stockage refuse */ } } };
+const ANNEE = '<path d="M13 2.8 5.5 13.2H11l-1.2 8L18 10.4h-5.6z"/>';
 const WEATHERS = [['Dégagé', 'clair'], ['Nuageux', 'nuageux'], ['Brouillard', 'brouillard'], ['Pluie récente', 'mouille']];
 const SEASONS = [['Printemps', 110], ['Été', 172], ['Automne', 288], ['Hiver', 355]], seasonOf = d => d < 79 || d >= 355 ? 3 : d < 172 ? 0 : d < 265 ? 1 : 2;
 
@@ -29,6 +30,7 @@ export async function create(ctx) {
       <button type="button" id="cg-b-time" aria-expanded="false" aria-controls="cg-time">${icon('clock')}<span>15 h 00</span></button>
       <button type="button" id="cg-b-map">${icon('map')}<span>Carte</span></button>
       <button type="button" id="cg-b-fly">${icon('bird')}<span>Survoler</span></button>
+      <button type="button" id="cg-b-cyber" aria-pressed="false" title="Touche N">${icon('cyber')}<span>2077</span></button>
       <a id="cg-b-real" target="_blank" rel="noopener noreferrer" href="#" title="Ouvrir Street View au même endroit, dans un nouvel onglet">${icon('eye')}<span>Voir en vrai</span></a>
       <button type="button" id="cg-b-photo" class="cg-wide" title="Touche H">${icon('photo')}<span>Photo</span></button>
       <button type="button" id="cg-b-set" aria-expanded="false" aria-controls="cg-set">${icon('gear')}<span>Réglages</span></button>
@@ -57,7 +59,7 @@ export async function create(ctx) {
       <p class="cg-tip">Cliquez sur le plan, ou choisissez un lieu.</p><input type="search" id="cg-find" placeholder="Rue ou lieu" aria-label="Chercher une rue ou un lieu" autocomplete="off" spellcheck="false"><div class="cg-list" aria-live="polite"></div></aside>
     <div class="cg-zoom"><button type="button" data-z="1.5" aria-label="Agrandir">${icon('plus')}</button><button type="button" data-z=".6667" aria-label="Réduire">${icon('minus')}</button></div><p class="cg-credit">${CREDITS}</p>
   </div>
-  <div class="cg-intro" role="dialog" aria-modal="true" aria-labelledby="cg-title" hidden><div><h1 id="cg-title">Cintegabelle</h1><p class="cg-lead">Promenez-vous dans les rues du village, à l’heure qu’il vous plaît.</p><p class="cg-how" id="cg-how"></p><button type="button" class="cg-go">Se promener</button></div><p class="cg-credit">${CREDITS}</p></div>
+  <div class="cg-intro" role="dialog" aria-modal="true" aria-labelledby="cg-title" hidden><div><h1 id="cg-title">Cintegabelle</h1><p class="cg-lead">Promenez-vous dans les rues du village, à l’heure qu’il vous plaît.</p><p class="cg-how" id="cg-how"></p><div class="cg-gos"><button type="button" class="cg-go">Se promener</button><button type="button" class="cg-go cg-go2" id="cg-go2">Se promener en 2077</button></div></div><p class="cg-credit">${CREDITS}</p></div>
   <div class="cg-toast" role="status"></div>`;
   root.append(box);
   const $ = s => box.querySelector(s), $$ = s => [...box.querySelectorAll(s)], hud = $('.cg-hud'), panels = { time: $('#cg-time'), set: $('#cg-set') }, mapEl = $('.cg-map'), intro = $('.cg-intro');
@@ -84,7 +86,7 @@ export async function create(ctx) {
   const go = (x, z, yaw, pitch) => { closeMap(); P?.teleport(x, z, yaw, pitch || 0); refreshStreet(); };
   const toSpot = s => { const v = visits.viewSpot(s); go(v.x, v.z, v.yaw, v.pitch); };
   const openMap = kb => { closePanels(); mapEl.hidden = false; syncModal(); big ||= makeBig(map, H, mapEl.querySelector('canvas'), spots, (x, z, s) => { if (s) toSpot(s); else { const [a, b] = P.nav.nearest(x, z); go(a, b, visits.yawAt(a, b)); } }); big.open(P.position.x, P.position.z, P.yaw); $('#cg-find').value = ''; list(''); if (kb) $('#cg-find').focus(); };
-  const closeMap = () => { if (mapEl.hidden) return false; mapEl.hidden = true; syncModal(); return true; };
+  const closeMap = () => { if (mapEl.hidden) return false; if (mapEl.contains(document.activeElement)) document.activeElement.blur(); mapEl.hidden = true; syncModal(); return true; };
   const list = q => {
     const f = fold(q), out = [], add = (t, sub, run) => out.push([t, sub, run]);
     if (!f) for (const v of visits.LIST) add(v.name, '', () => { const r = visits.resolve(v); go(r.x, r.z, r.yaw, r.pitch); });
@@ -119,9 +121,17 @@ export async function create(ctx) {
   slider.addEventListener('input', () => setTime(slider.value / 60));
   $('.cg-short').addEventListener('click', e => { const g = e.target.closest('button')?.dataset.go; if (!g) return; if (g === 'now') { const n = parisNow(); time.speed = REAL; time.setDay(n.d); time.setHours(n.h); paintTime(true); } else { sun = sunTimes(time.day, data.meta); setTime({ dawn: sun.rise - .2, noon: 12, dusk: sun.set - .5, night: Math.min(23.5, sun.set + 2.5) }[g]); } });
   // temps qu'il fait : ciel de l'agent Rendu, sol mouille apres la pluie
-  const sky = () => ctx.modules.sky; let wetOn = +(params.get('wet') || 0) > 0; const paintSky = () => press('weather', wetOn ? 'mouille' : sky()?.weather || 'clair');
-  onSeg('weather', v => { wetOn = v === 'mouille'; sky()?.setWeather?.(wetOn ? 'nuageux' : v); sky()?.setWet?.(wetOn ? .85 : null); press('weather', v); }); paintSky();
+  const cyber = () => ctx.modules.cyber, futur = () => !!cyber()?.on; let averse = true;
+  const sky = () => ctx.modules.sky; let wetOn = +(params.get('wet') || 0) > 0; const paintSky = () => press('weather', (futur() ? averse : wetOn) ? 'mouille' : sky()?.weather || 'clair');
+  onSeg('weather', v => { if (futur()) { averse = v === 'mouille'; cyber().setPluie(averse ? 1 : 0); sky()?.setWeather?.(averse ? 'nuageux' : v); return press('weather', v); } wetOn = v === 'mouille'; sky()?.setWeather?.(wetOn ? 'nuageux' : v); sky()?.setWet?.(wetOn ? .85 : null); press('weather', v); }); paintSky();
   onSeg('speed', v => { time.speed = +v; paintTime(true); }); onSeg('season', v => { if (time.speed === REAL) time.speed = 0; time.setDay(+v); time.setHours(time.hours); paintTime(true); });
+
+  // ---------- mode 2077 ----------
+  const bCy = $('#cg-b-cyber'), go2 = $('#cg-go2'), lbl = $('[data-seg=weather] [data-v=mouille]'), pluie0 = lbl.textContent; if (!cyber()) bCy.hidden = go2.hidden = true;
+  const paintCyber = () => { const on = futur(); html.classList.toggle('cg-2077', on); bCy.setAttribute('aria-pressed', String(on)); bCy.querySelector('span').textContent = on ? '2026' : '2077'; bCy.setAttribute('aria-label', on ? 'Revenir en 2026' : 'Passer en 2077'); lbl.textContent = on ? 'Pluie' : pluie0; paintSky(); paintTime(true); };
+  const passer = async () => { if (!cyber() || bCy.getAttribute('aria-busy') === 'true') return; const on = !futur(); bCy.setAttribute('aria-busy', 'true'); if (on) { toast('Saut vers 2077…', 9000); await new Promise(r => setTimeout(r, 60)); }
+    try { averse = true; cyber().setPluie(1); await cyber().set(on); if (!on) sky()?.setWet?.(wetOn ? .85 : null); const u = new URL(location.href); on ? u.searchParams.set('annee', '2077') : u.searchParams.delete('annee'); history.replaceState(null, '', u); toast(on ? 'Cintegabelle, 2077. N pour revenir en 2026.' : 'Retour en 2026.', 3600); if (on && html.classList.contains('cg-touch')) toast('Cintegabelle, 2077.'); } catch (e) { console.error('[cyber]', e); toast('Le mode 2077 n’a pas pu se charger. Vérifiez la connexion, puis réessayez.', 5200); } bCy.removeAttribute('aria-busy'); };
+  bCy.addEventListener('click', passer); events.addEventListener('cyber', paintCyber);
 
   // ---------- lien Street View ----------
   const real = $('#cg-b-real'), aim = () => { if (!P) return; const w = localToWgs(data.meta, P.position.x, P.position.z), h = Math.round(((P.yaw * 180 / Math.PI) % 360 + 360) % 360) % 360; real.href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${w.lat.toFixed(6)},${w.lon.toFixed(6)}&heading=${h}`; };
@@ -141,14 +151,14 @@ export async function create(ctx) {
   const paintSet = () => { $('[data-need=qual]').hidden = ctx.lite; $('[data-need=cars]').hidden = !T()?.setDensity; $('[data-need=folk]').hidden = !W()?.setDensity; press('quality', ctx.quality); press('cars', dens.cars); press('folk', dens.folk); $('#cg-sound').closest('label').hidden = !T()?.setSound; $('#cg-sound').checked = sound; $('#cg-bob').checked = !!P?.bob; $('#cg-invert').checked = !!P?.invert; };
   onSeg('cars', v => { dens.cars = +v; store.set('cars', +v); T()?.setDensity?.(+v); paintSet(); }); onSeg('folk', v => { dens.folk = +v; store.set('folk', +v); W()?.setDensity?.(+v); paintSet(); });
   $('#cg-sound').addEventListener('change', e => { sound = e.target.checked; T()?.setSound?.(sound); }); $('#cg-bob').addEventListener('change', e => { if (P) P.bob = e.target.checked; }); $('#cg-invert').addEventListener('change', e => { if (P) P.invert = e.target.checked; });
-  onSeg('quality', v => { if (v === ctx.quality) return; const q = new URLSearchParams(location.search); q.set('quality', v); q.set('t', time.hours.toFixed(2)); q.set('day', time.day); if (P) { const p = P.position; q.set('pos', [p.x.toFixed(1), p.z.toFixed(1), ...(P.mode === 'fly' ? [(ctx.camera.position.y - ctx.surfaceHeight(p.x, p.z)).toFixed(1)] : [])].join(',')); q.set('yaw', (P.yaw * 180 / Math.PI).toFixed(1)); q.set('pitch', (P.pitch * 180 / Math.PI).toFixed(1)); } location.search = q; });
+  onSeg('quality', v => { if (v === ctx.quality) return; const q = new URLSearchParams(location.search); q.set('quality', v); futur() ? q.set('annee', '2077') : q.delete('annee'); q.set('t', time.hours.toFixed(2)); q.set('day', time.day); if (P) { const p = P.position; q.set('pos', [p.x.toFixed(1), p.z.toFixed(1), ...(P.mode === 'fly' ? [(ctx.camera.position.y - ctx.surfaceHeight(p.x, p.z)).toFixed(1)] : [])].join(',')); q.set('yaw', (P.yaw * 180 / Math.PI).toFixed(1)); q.set('pitch', (P.pitch * 180 / Math.PI).toFixed(1)); } location.search = q; });
 
   // ---------- touches affichees selon le clavier reel ----------
   const keysText = async () => {
     let m = /^fr\b/i.test(navigator.language) ? ['Z', 'Q', 'S', 'D'] : ['W', 'A', 'S', 'D']; try { const l = await navigator.keyboard?.getLayoutMap?.(); if (l?.size) m = ['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(c => l.get(c).toUpperCase()); } catch { /* API absente ou refusee */ }
     const k = t => `<kbd>${t}</kbd>`, touch = html.classList.contains('cg-touch');
     $('#cg-how').innerHTML = touch ? 'Pouce gauche pour marcher, pouce droit pour regarder.' : `Flèches ou ${m.map(k).join('')} pour marcher, souris glissée pour regarder.`;
-    $('#cg-keys').innerHTML = (touch ? [['Marcher', 'pouce gauche'], ['Courir', 'pousser plus loin'], ['Regarder', 'glisser à droite']] : [['Marcher', `flèches ou ${m.map(k).join('')}`], ['Regarder', 'glisser, ou cliquer pour lier la souris'], ['Courir', k('Maj')], ['Sauter', k('Espace')], ['Survoler', k('F')], ['Carte', k('M')], ['Heure', k('T')], ['Photo', k('H')], ['Zoom', 'molette']]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
+    $('#cg-keys').innerHTML = (touch ? [['Marcher', 'pouce gauche'], ['Courir', 'pousser plus loin'], ['Regarder', 'glisser à droite']] : [['Marcher', `flèches ou ${m.map(k).join('')}`], ['Regarder', 'glisser, ou cliquer pour lier la souris'], ['Courir', k('Maj')], ['Sauter', k('Espace')], ['Survoler', k('F')], ['Carte', k('M')], ['Heure', k('T')], ['Photo', k('H')], ['2077', k('N')], ['Zoom', 'molette']]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
   };
   keysText();
 
@@ -156,15 +166,16 @@ export async function create(ctx) {
     if (e.key === 'Escape') { if (photo) setPhoto(false); else if (!closeMap()) closePanels(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target?.closest?.('input,select,textarea,[contenteditable="true"]') || !intro.hidden) return;
     const k = e.key.toLowerCase(); if (!mapEl.hidden) { if (k === 'm') closeMap(); return; }
-    if (k === 'h') setPhoto(!photo); else if (k === 'f') toggleFly(); else if (k === 'm' && P) { e.preventDefault(); if (photo) setPhoto(false); openMap(true); } else if (k === 't') { if (photo) setPhoto(false); panel('time', true); }
+    if (k === 'h') setPhoto(!photo); else if (k === 'n') passer(); else if (k === 'f') toggleFly(); else if (k === 'm' && P) { e.preventDefault(); if (photo) setPhoto(false); openMap(true); } else if (k === 't') { if (photo) setPhoto(false); panel('time', true); }
   });
 
   if (!params.has('pos')) {
     intro.hidden = false; html.classList.add('cg-welcome'); syncModal(); $('.cg-go').focus({ preventScroll: true, focusVisible: false });
-    $('.cg-go').addEventListener('click', () => { intro.classList.add('off'); html.classList.remove('cg-welcome'); setTimeout(() => { intro.hidden = true; syncModal(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 280); });
+    const partir = () => { intro.classList.add('off'); html.classList.remove('cg-welcome'); setTimeout(() => { intro.hidden = true; syncModal(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 280); };
+    $('.cg-go').addEventListener('click', partir); go2.addEventListener('click', () => { partir(); if (!futur()) passer(); }); if (futur()) go2.hidden = true;
   }
 
-  const mini = P && makeMini(map, H, $('.cg-mini canvas')); let a = 0, b = 0; refreshStreet(); aim(); paintTime(true);
+  const mini = P && makeMini(map, H, $('.cg-mini canvas')); let a = 0, b = 0; refreshStreet(); aim(); paintTime(true); if (futur()) paintCyber();
   return { toast, openMap, closeMap, setPhoto, places: spots, streets: map.streets, names,
     update(dt) { if (photo) return; a += dt; b += dt; if (a > .05) { a = 0; if (P && mapEl.hidden) mini(P.position.x, P.position.z, P.yaw); } if (b > .25) { b = 0; refreshStreet(); aim(); paintTime(); } } };
 }

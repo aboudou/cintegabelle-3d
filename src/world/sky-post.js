@@ -110,7 +110,7 @@ void main() { vec3 b = ( S( 0., 0. ) * 4. + ( S( -1., 0. ) + S( 1., 0. ) + S( 0.
   const dofMat = mk(/* glsl */`uniform sampler2D tA, tE; uniform vec2 uT; uniform float uMax; varying vec2 vUv; float coc( float z, float f ) { return clamp( max( abs( 1. / f - 1. / z ) - .012, 0. ) * 1.7, 0., 1. ) * uMax; }
 void main() { float f = texelFetch( tE, ivec2( 0 ), 0 ).g; vec4 c = textureLod( tA, vUv, 0. ); c.a = abs( c.a ); float r0 = abs( coc( c.a, f ) ), w = 1.; vec3 s = c.rgb; for ( int i = 1; i < 44; i ++ ) { float r = sqrt( float( i ) / 44. ) * uMax, a = float( i ) * 2.3999632; vec4 q = textureLod( tA, vUv + vec2( cos( a ), sin( a ) ) * r * uT, 0. ); q.a = abs( q.a ); float k = q.a > c.a ? min( abs( coc( q.a, f ) ), r0 ) : abs( coc( q.a, f ) ); k = smoothstep( r - 1., r + 1., k ); s += min( q.rgb, vec3( 20. ) ) * k; w += k; } gl_FragColor = vec4( s / w, c.a ); }`, { tA: V(null), tE: V(null), uT: V(new THREE.Vector2()), uMax: V(8) });
   const finMat = mk(lin + /* glsl */`
-uniform sampler2D tC, tB, tL, tE; uniform vec2 uT; uniform float uBloom, uNight, uSharp, uFrame; varying vec2 vUv;
+uniform sampler2D tC, tB, tL, tE; uniform vec2 uT; uniform float uBloom, uNight, uSharp, uFrame, uCity; varying vec2 vUv;
 #include <common>
 vec3 T( vec2 o ) { vec3 c = min( textureLod( tC, vUv + o * uT, 0. ).rgb, vec3( 90. ) ); return c / ( 1. + max( c.r, max( c.g, c.b ) ) ); }
 void main() {
@@ -118,6 +118,7 @@ void main() {
   vec3 e = T( vec2( 0. ) ), a = T( vec2( 0., 1. ) ), b = T( vec2( 0., -1. ) ), l = T( vec2( -1., 0. ) ), r = T( vec2( 1., 0. ) ), mn = min( min( a, b ), min( l, r ) ), mx = max( max( a, b ), max( l, r ) );
   vec3 h0 = min( mn, e ) / ( 4. * mx + 1e-4 ), h1 = ( 1. - max( mx, e ) ) / ( 4. * mn - 4. - 1e-4 ); vec3 lb = max( - h0, h1 ); float lobe = max( -.1875, min( max( lb.r, max( lb.g, lb.b ) ), 0. ) ) * uSharp * step( 0., textureLod( tC, vUv, 0. ).a );   // pas de nettete sur les pixels tout juste decouverts
   vec3 c = max( ( ( a + b + l + r ) * lobe + e ) / ( 4. * lobe + 1. ), 0. ); c /= max( 1. - max( c.r, max( c.g, c.b ) ), .01 );
+  if ( uCity > 0. ) { vec2 o = ( vUv - .5 ) * dot( vUv - .5, vUv - .5 ) * .011 * uCity; c.r = min( textureLod( tC, vUv + o, 0. ).r, 90. ); c.b = min( textureLod( tC, vUv - o, 0. ).b, 90. ); }   // optique de 2077 : franges colorees vers les bords
   if ( uBloom > 0. ) { vec3 bl = textureLod( tB, vUv, 0. ).rgb; c = mix( c, bl, uBloom ); }
   c *= texelFetch( tE, ivec2( 0 ), 0 ).r;
   // contraste local a grande echelle, tres mesure
@@ -125,13 +126,14 @@ void main() {
   L = dot( c, vec3( .2126, .7152, .0722 ) );
   c = max( mix( vec3( L ), c, 1.3 - .24 * uNight * ( 1. - smoothstep( .0, .12, L ) ) ), 0. ); c = .19 * pow( c / .19, vec3( 1.2 - .11 * uNight ) ) * 1.12;
   c *= mix( vec3( 1. ), vec3( .93, .99, 1.1 ), uNight * ( 1. - smoothstep( .02, .3, L ) ) );
-  vec2 q = vUv - .5; c *= 1. - .17 * smoothstep( .15, .75, dot( q, q ) * 1.6 );
+  if ( uCity > 0. ) { float l2 = dot( c, vec3( .2126, .7152, .0722 ) ), sh = 1. - smoothstep( 0., .22, l2 ); c = max( mix( vec3( l2 ), c, 1. + .22 * uCity ), 0. ); c = mix( c, c * vec3( .78, 1.06, 1.03 ) + vec3( .0004, .0042, .0046 ), sh * uCity ); }   // ombres vert-bleu, neons francs
+  vec2 q = vUv - .5; c *= 1. - ( .17 + .13 * uCity ) * smoothstep( .15, .75, dot( q, q ) * 1.6 );
   gl_FragColor = vec4( c, 1. );
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   float n = ign( gl_FragCoord.xy ), g = fract( sin( dot( gl_FragCoord.xy + fract( uFrame * .137 ) * 91., vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - .5, y = dot( gl_FragColor.rgb, vec3( .3, .6, .1 ) );
   gl_FragColor.rgb += ( n - .5 ) / 255. + g * .008 * ( 1. - y ) * smoothstep( 0., .15, y );
-}`, { ...cam, tC: V(null), tB: V(null), tL: V(null), tE: V(null), uT: V(new THREE.Vector2()), uBloom: V(.05), uNight: V(0), uSharp: V(.5), uFrame }, { toneMapped: true });
+}`, { ...cam, tC: V(null), tB: V(null), tL: V(null), tE: V(null), uT: V(new THREE.Vector2()), uBloom: V(.05), uNight: V(0), uSharp: V(.5), uCity: V(0), uFrame }, { toneMapped: true });
 
   const rt = (w, h, o) => new THREE.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...o }), near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
   const prev = rt(8, 8); prev.texture.isTexture = false; shared.prev.dispose?.(); shared.prev = prev.texture;
@@ -179,7 +181,7 @@ void main() {
     if (opts.bloom) for (let i = LEVELS - 2; i >= 0; i--) { upMat.uniforms.tA.value = down[i].texture; upMat.uniforms.tB.value = src.texture; upMat.uniforms.uT.value.set(1 / src.width, 1 / src.height); pass(upMat, up[i]); src = up[i]; }
     const night = ctx.time.night, x = expMat.uniforms; x.tB.value = down[LEVELS - 2].texture; x.tE.value = expo[E].texture; x.tZ.value = hist[H].texture; x.uK.value = frame < 12 ? 1 : 1 - Math.exp(-dt * 1.3); x.uKey.value = .27 * (1 - night) + .038 * night; E = 1 - E; pass(expMat, expo[E]);
     let out = hist[H]; if (opts.photo) { dof ||= rt(size.x, size.y); const u = dofMat.uniforms; u.tA.value = out.texture; u.tE.value = expo[E].texture; u.uT.value.set(1 / size.x, 1 / size.y); u.uMax.value = size.y / 210; pass(dofMat, dof); out = dof; }
-    const f = finMat.uniforms; f.tC.value = out.texture; f.tB.value = src.texture; f.tL.value = down[3].texture; f.tE.value = expo[E].texture; f.uT.value.set(1 / size.x, 1 / size.y); f.uNight.value = night; f.uSharp.value = opts.sharp * (scale < .99 ? 1.25 : 1); f.uBloom.value = opts.bloom ? .035 + .035 * night : 0;
+    const f = finMat.uniforms; f.tC.value = out.texture; f.tB.value = src.texture; f.tL.value = down[3].texture; f.tE.value = expo[E].texture; f.uT.value.set(1 / size.x, 1 / size.y); f.uNight.value = night; f.uSharp.value = opts.sharp * (scale < .99 ? 1.25 : 1); const city = ctx.modules.sky?.city || 0; f.uCity.value = city; f.uBloom.value = opts.bloom ? .035 + .035 * night + .075 * city * night : 0;
     pass(finMat, null); renderer.shadowMap.autoUpdate = autoS; if (query) { gl.endQuery(ext.TIME_ELAPSED_EXT); pend.push(query); }
   };
   return { render, opts, resize, timing: T, get target() { return main; }, get scale() { return scale; }, setScale(s) { scale = s; resizeIn(); }, reset() { reset = 2; },

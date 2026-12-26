@@ -1,4 +1,5 @@
 // Simulation des habitants (sans rendu) : trajets, traversees, evitement, pauses, groupes, bancs.
+import { CY } from '../cyber/etat.js';
 import { rng, clamp, lerp, wrap, curve, pick, obbDist } from './common.js';
 import { TYPES } from './trafficSim.js';
 
@@ -16,7 +17,7 @@ export class PedSim {
     Object.assign(this, { ctx, life, walk }); this.rnd = rng(opts.seed || 11); this.people = []; this.max = 64; this.density = 1; this.acc = 0; this.id = 1; this.stats = { spawned: 0, removed: 0, crossings: 0, maxWait: 0 };
     life.crossings = walk.crossings; life.look?.(); this.pois(); life.people = this.people; this.spots = this.findSpots(); this.benches = this.findBenches(); this.fill();
   }
-  target() { return Math.round(this.max * this.density * curve(DENS, this.ctx.time.hours)); }
+  target() { return Math.round(this.max * this.density * (CY.on ? .85 : curve(DENS, this.ctx.time.hours))); }
   pois() {
     const P = this.poi = [], add = (k, x, z, R = 30) => { const v = this.walk.nearest(x, z, R); if (v) P.push({ k, x, z, v }); };
     for (const o of this.ctx.data.osm) { const t = o.tags, n = o.pts.length, x = o.pts.reduce((s, p) => s + p[0], 0) / n, z = o.pts.reduce((s, p) => s + p[1], 0) / n;
@@ -88,7 +89,7 @@ export class PedSim {
     return out;
   }
   groups(initial) {
-    const h = this.ctx.time.hours, k = this.density * curve(DENS, h), want = Math.round(k * (h > 9 && h < 12.5 ? 7 : 5)), on = this.spots.filter(s => s.n > 0).length, r = this.rnd;
+    const h = CY.on ? 19 : this.ctx.time.hours, k = this.density * curve(DENS, h), want = Math.round(k * (h > 9 && h < 12.5 ? 7 : 5)), on = this.spots.filter(s => s.n > 0).length, r = this.rnd;
     if (on < want && this.spots.length) { for (let q = initial ? want - on : 1; q > 0; q--) { const e = this.life.eye, cl = e ? this.spots.filter(q => Math.hypot(q.x - e.x, q.z - e.z) < 140) : [], s = pick(r, cl.length && r() < .6 ? cl : this.spots); if (s.n || (!initial && this.life.visible(s.x, s.z)) || (this.life.player.on && Math.hypot(s.x - this.life.player.x, s.z - this.life.player.z) < 3)) continue; const n = 2 + Math.floor(r() * 2.6), a0 = r() * 6.28, R = n === 2 ? .5 : .68; s.until = h + .3 + r();
         for (let i = 0; i < n; i++) { const p = this.person(this.kind()), a = a0 + i / n * 6.283 + (r() - .5) * .3; p.state = 'parle'; p.x = s.x + Math.cos(a) * R; p.z = s.z + Math.sin(a) * R; p.heading = Math.atan2(s.x - p.x, -(s.z - p.z)); p.y = this.ctx.surfaceHeight(p.x, p.z); p.spot = s; s.n++; this.people.push(p); } } }
     else if (on > want) { const s = pick(r, this.spots.filter(q => q.n > 0)); if (!this.life.visible(s.x, s.z)) for (const p of this.people.filter(q => q.spot === s)) this.remove(p); }

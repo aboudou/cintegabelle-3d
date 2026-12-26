@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { library, LIB, POM } from './buildings_lib.js';
 import { shopAtlas } from './buildings_shops.js';
+import { CYG, CYFAC, cyUniforms } from '../cyber/etat.js';
 const FW = 512;
 /** registre des murs : baies de chaque pan, dans les memes coordonnees que ses uv metriques ; lu par le fragment pour placer coulures, fissures et chaines d'angle */
 export const FAC = { walls: [null], tex: { value: null }, n: 0,
@@ -48,7 +49,8 @@ if(L<30){ vec3 vt=vec3(dot(wV,Tu),dot(wV,Bv),dot(wV,wN)), lt=vec3(0.,0.,-1.);
     float pl=smoothstep(.30,0.,hg+.18*(vn(g*vec2(6.,2.))-.5)); base=mix(base,base*vec3(.50,.47,.40),pl*.7); float alg=smoothstep(.5,0.,hg)*smoothstep(.45,.7,m2)*smoothstep(.1,.8,-wN.z); base=mix(base,base*vec3(.60,.72,.45),alg*.7);
     float eg=vn(vec2(g.x*5.,g.y*.22+vSeed*9.))*.6+vn(vec2(g.x*17.,g.y*.35))*.4; base*=1.-.34*smoothstep(1.9,.1,ht)*smoothstep(.42,.85,eg); }
   else if(cl>2.5&&cl<3.5&&wN.y>.3){ float r=fb(vWP.xz*.45)*.7+vn(vWP.xz*2.3)*.3, nd=smoothstep(.05,.5,-wN.z); base*=.80+.36*r; if(L==8||L==9){ float ms=smoothstep(.52,.74,fb(vWP.xz*1.1+7.)*.75+.32*nd*(1.-sH*.6)+.08*(.5-sH)); base=mix(base,mix(vec3(.10,.115,.045),vec3(.17,.17,.075),vn(vWP.xz*31.)),ms*.62); bRgh=mix(bRgh,1.,ms); base*=mix(.62,1.,smoothstep(.05,.45,sH)); } }
-  else if(vFac.y>.5&&cl<.5) { float d=vn(vec2(P.x*13.,P.y*1.3+vSeed*20.)); base*=.90+.14*d; }
+  else if(vFac.y>.5&&vFac.y<98.&&cl<.5) { float d=vn(vec2(P.x*13.,P.y*1.3+vSeed*20.)); base*=.90+.14*d; }
+  if(uCy.z>0.&&vFac.y<98.){ float ck=cyAt(vWP); if(ck>0.||uCy.w>0.) cyMur(ck,vWP,P,hg,ht,vFac.x>.5?vec2(P.x-hd.z,hd.w-P.x):vec2(9.),vSeed,L,uNight,base,bRgh,bNrm,bAo,bEmi); }
 }
 else if(L==35){ base=tint; bRgh=.5; bEmi=tint*vec3(1.,.82,.6)*uNight*2.2; }
 else { vec2 sz=max(vAux,vec2(.1)), p=vUvB*sz, fw=max(ufw*sz*.75,vec2(.0012)); vec3 T=normalize(cross(vec3(0,1,0),wN)); vec3 vt=vec3(dot(wV,T),wV.y,max(dot(wV,wN),.12)), d=vec3(-vt.x,vt.y,vt.z); vec2 par=d.xy/d.z;
@@ -56,7 +58,7 @@ else { vec2 sz=max(vAux,vec2(.1)), p=vUvB*sz, fw=max(ufw*sz*.75,vec2(.0012)); ve
   float nc=shop?max(1.,floor(sz.x/1.35+.5)):(sz.x<.72?1.:max(2.,floor(sz.x/.72+.5))); if(un>.5) nc=1.; float ic=floor(p.x/sz.x*nc), cx=fract(p.x/sz.x*nc); cx=min(cx,1.-cx)*sz.x/nc; if(nc>1.5) wood=max(wood,1.-smoothstep(.04-fw.x,.04+fw.x,cx)); float ir=0.;
   if(L==30){ float nr=max(2.,floor(sz.y/.44+.5)); ir=floor(p.y/sz.y*nr); float cy=fract(p.y/sz.y*nr); cy=min(cy,1.-cy)*sz.y/nr; wood=max(wood,.97*(1.-smoothstep(.013-fw.y,.013+fw.y,cy))); }
   if(L==36) wood=0.;
-  float s=vSeed, lit=step(h1(s*91.),uLit); vec3 warm=mix(vec3(1.,.56,.25),vec3(1.,.76,.50),h1(s*17.)), rm=vec3(0.), em=vec3(0.); float dep, day=1.-uNight;
+  float s=vSeed, lit=step(h1(s*91.),uLit), ck=cyAt(vWP); vec3 warm=mix(mix(vec3(1.,.56,.25),vec3(1.,.76,.50),h1(s*17.)),cyFen(s),ck), rm=vec3(0.), em=vec3(0.); float dep, day=1.-uNight;
   // vitrage : chaque carreau a son gauchissement
   float pane=h2(vec2(ic,ir)+s*31.); vec2 wv=vec2(vn(p*vec2(5.,2.3)+pane*40.),vn(p*vec2(3.1,4.7)+pane*70.+9.))-.5; float old=L==30?1.:.25; bNrm=vec3((wv*.030+(vec2(pane,fract(pane*7.3))-.5)*.016)*old,1.);
   if(shop){ float tr=floor(s*8.), fl=vFac.y*.01, W=5.2, H=3.; float X0=p.x-sz.x*.5+W*.5, Y0=fl+sz.y-p.y;   // Y : hauteur au-dessus du sol du magasin
@@ -64,7 +66,7 @@ else { vec2 sz=max(vAux,vec2(.1)), p=vUvB*sz, fw=max(ufw*sz*.75,vec2(.0012)); ve
     if(t<tx&&t<ty) c=texture(bxShop,vec3(h.x/W,1.-h.y/H,tr*3.)).rgb; else if(ty<tx){ h=vec3(X0,Y0,0.)+idv*ty; if(idv.y<0.){ vec2 q=fract(h.xz/.4); c=mix(vec3(.46,.43,.38),vec3(.38,.35,.31),step(.5,h2(floor(h.xz/.4))))*(1.-.4*step(.97,max(q.x,q.y))); } else { c=vec3(.75); g=1.+3.*step(abs(h.z-1.6),.09)*step(.15,fract(h.x/1.5))*step(fract(h.x/1.5),.85); } } else { h=vec3(X0,Y0,0.)+idv*tx; c=texture(bxShop,vec3(h.z/W+.1,1.-h.y/H,tr*3.)).rgb*.8; }
     vec4 k=vec4(0.); { vec3 q=vec3(X0,Y0,0.)+idv*(1.75/d.z); if(q.x>0.&&q.x<W&&q.y<H&&q.y>0.) k=texture(bxShop,vec3(q.x/W,1.-q.y/H,tr*3.+1.)); c=mix(c,k.rgb,k.a); g=mix(g,1.,k.a); }
     { vec3 q=vec3(X0,Y0,0.)+idv*(.42/d.z); if(q.x>0.&&q.x<W&&q.y<H&&fl>.2){ k=texture(bxShop,vec3(q.x/W,1.-q.y/H,tr*3.+2.)); c=mix(c,k.rgb,k.a); } }
-    rm=c*.16; em=c*g*vec3(1.,.93,.82)*uShop*mix(.12,1.15,uNight); }
+    rm=c*.16; em=c*g*mix(vec3(1.,.93,.82),cyAcc(s+.2)*1.5+.35,ck)*uShop*mix(.12,1.15,uNight); }
   else if(sta){ vec2 q=vec2(p.x+p.y*.6,p.x-p.y*.6)*5.5, di=floor(q), df=abs(fract(q)-.5); float ld=smoothstep(.43,.47,max(df.x,df.y)), hh=h2(di+floor(s*50.)); vec3 g=hh<.35?vec3(.10,.16,.36):hh<.6?vec3(.36,.08,.06):hh<.8?vec3(.38,.28,.08):vec3(.14,.24,.16); rm=mix(g*.35,vec3(.03),ld); if(sz.x>1.) wood=max(wood,band(p.x-sz.x*.5,.07,fw.x)); em=mix(g*2.4,vec3(0.),ld)*.5*.35*step(uLit,.9)*uNight*1.5; }
   else { rm=room(p,sz,d,s,dep); float fall=1./(1.+dep*dep*.35); vec3 lamp=vec3(.4,.35,.3)+1.1/(1.+pow(dep-1.6,2.)*.8); em=rm*warm*lamp*lit*uNight*1.35; rm*=.05+.22*fall;
     float cu=un>.5&&L!=34?1.:h1(s*33.); vec2 q=p+par*.10; float qx=q.x/sz.x, ed=abs(qx-.5)*2., a=0.; float ff=q.x*38.+3.*sin(q.x*9.+s*40.)+s*40.; float fo=.62+.38*(.5+.5*sin(ff))*(.75+.25*sin(ff*2.3+1.)); vec3 cc=vec3(.74,.72,.66); if(qx>0.&&qx<1.){
@@ -74,15 +76,16 @@ else { vec2 sz=max(vAux,vec2(.1)), p=vUvB*sz, fw=max(ufw*sz*.75,vec2(.0012)); ve
       else if(cu<.76){ float yb=sz.y*(.25+.6*h1(s*51.)); a=step(q.y,yb); cc=vec3(.70,.66,.57)*(1.-.3*step(abs(q.y-yb+.02),.018)); fo=.95; } }                      // store
     rm=mix(rm,cc*fo*.55,a); em=mix(em,cc*fo*warm*lit*uNight*.62,a*.9);
     if(false){ float ox=sz.x*(.2+.6*h1(s*73.)); vec2 o=vec2(q.x-ox,sz.y-.055-q.y); if(abs(o.x)<.07&&o.y<.13&&o.y>0.){ rm=vec3(.20,.09,.05); em*=.2; } else if(length((o-vec2(0.,.24))*vec2(1.,.8))<.13+.04*sin(atan(o.y-.24,o.x)*9.)){ rm=vec3(.035,.075,.022); em*=.15; } } }
+  if(ck>0.&&!shop&&!sta&&h1(s*47.)>.80){ em=mix(em,cyEcran(p,sz,s)*lit*mix(.3,1.,uNight),ck); rm*=1.-.8*ck; }
   float sal=smoothstep(.55,.95,vn(p*7.+s*9.))*.05+.03*smoothstep(.12,.0,sz.y-p.y); rm=mix(rm,vec3(.32,.30,.27),sal*day);                       // poussiere
   // au-dessus de la ligne des toits d'en face la vitre voit le ciel, dessous une facade
   vec3 nn=normalize(wN+T*bNrm.x+vec3(0.,1.,0.)*bNrm.y), R=reflect(-wV,nn); float az=R.x*3.1+R.z*4.3, sk=.42+.10*vn(vec2(az*2.,s))+.07*step(.5,fract(az*1.7)), sky=smoothstep(sk-.015,sk+.015,R.y), fr=.06+.94*pow(1.-max(dot(wV,nn),0.),5.); vec3 fac=mix(vec3(.40,.31,.23),vec3(.34,.20,.14),step(.5,fract(az*.6)))*(.75+.5*vn(vec2(az*9.,R.y*14.)))*(R.y<-.02?.45:1.);
   bSpec=mix(.12,1.9,sky)*(1.-wood*.6); vec3 rfl=fac*(1.-sky)*fr*.34*day; if(shop) rfl*=.8;
-  base=mix(rm*(1.-fr),tint*.9,wood); bRgh=mix(.045,.55,wood); bEmi=(1.-wood)*(em*(1.-fr)+rfl); if(shop) bEmi+=wood*tint*warm*uShop*uNight*.06; if(wood>.5) bNrm=vec3(0.,0.,1.); bT=T; bB=vec3(0.,-1.,0.); }
+  base=mix(rm*(1.-fr),tint*mix(vec3(.9),vec3(.12,.14,.16),ck),wood); bRgh=mix(.045,.55,wood); bEmi=(1.-wood)*(em*(1.-fr)+rfl)+vec3(.05,.9,1.)*cyFront(vWP)*1.2; if(shop) bEmi+=wood*tint*warm*uShop*uNight*.06; if(wood>.5) bNrm=vec3(0.,0.,1.); bT=T; bB=vec3(0.,-1.,0.); }
 diffuseColor.rgb=base;`;
 /** a appeler dans onBeforeCompile ; U : uniformes communs */
 export function patch(s, U, q) {
-  Object.assign(s.uniforms, U);
+  Object.assign(s.uniforms, U); cyUniforms(s);
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VERT).replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef MORPH_DET
 transformed+=aMo*smoothstep(uMo.x,uMo.y,distance(cameraPosition,position));
@@ -94,6 +97,7 @@ ${POM(q)}`).replace('#include <lights_pars_begin>', `#include <lights_pars_begin
 ${LIB}
 float band(float d,float w,float a){ return 1.-smoothstep(w-a,w+a,abs(d)); }
 ${GLASS}
+${CYG}${CYFAC}
 vec3 bEmi,bNrm,bT,bB; float bRgh,bAo,bSh,bSpec;`).replace('#include <map_fragment>', FRAG).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=bRgh;')
     .replace('#include <normal_fragment_maps>', `{ vec3 t=(viewMatrix*vec4(bT,0.)).xyz, b=(viewMatrix*vec4(bB,0.)).xyz; float z=sqrt(max(.04,1.-min(dot(bNrm.xy,bNrm.xy),.96))); normal=normalize(t*bNrm.x-b*bNrm.y+normal*z); }`)
     .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=bEmi;').replace('#include <aomap_fragment>', `#include <aomap_fragment>
@@ -101,6 +105,6 @@ vec3 bEmi,bNrm,bT,bB; float bRgh,bAo,bSh,bSpec;`).replace('#include <map_fragmen
 }
 export async function hdMaterial(ctx) {
   const lib = await library(ctx), U = { ...lib, uNight: ctx.uniforms.night, uLit: { value: 0 }, uShop: { value: 1 }, bxFac: FAC.tex, bxShop: { value: shopAtlas() }, uMo: { value: new THREE.Vector2(30, 46) } }, q = ctx.quality; FAC.upload();
-  const mk = det => { const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }); if (det) m.defines = { ...m.defines, MORPH_DET: 1 }; m.name = det ? 'facades_detail' : 'facades'; m.onBeforeCompile = s => patch(s, U, q); m.customProgramCacheKey = () => 'fac1' + (det ? 'd' : '') + q; return m; };
+  const mk = det => { const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }); if (det) m.defines = { ...m.defines, MORPH_DET: 1 }; m.name = det ? 'facades_detail' : 'facades'; m.onBeforeCompile = s => patch(s, U, q); m.customProgramCacheKey = () => 'fac2' + (det ? 'd' : '') + q; return m; };
   return { material: mk(false), detail: mk(true), U };
 }

@@ -162,7 +162,7 @@ export function patchChunks(quality, post) {
             ${quality === 'low' ? '' : `float va = ( atan( - L.z, - L.x ) / 6.2831853 + 1. ) * ${LAMP_VIS}.; int v0 = int( va ) % ${LAMP_VIS}, v1 = ( v0 + 1 ) % ${LAMP_VIS};
             float wd = mix( texelFetch( skyLamps, lb + ivec2( 2 + v0 / 4, 0 ), 0 )[ v0 % 4 ], texelFetch( skyLamps, lb + ivec2( 2 + v1 / 4, 0 ), 0 )[ v1 % 4 ], fract( va ) );
             I *= 1. - smoothstep( wd + .5, wd + 1.6, hd );`}
-            directLight.color = skyG[ 3 ].rgb * I;
+            directLight.color = skyG[ 3 ].rgb * I; if ( l1.z > .5 ) directLight.color *= vec3( floor( l1.z / 65536. ), mod( floor( l1.z / 256. ), 256. ), mod( l1.z, 256. ) ) / 255.;   // neons de 2077 : teinte codee
           }
           directLight.direction = normalize( ( viewMatrix * vec4( L, 0. ) ).xyz ); directLight.visible = true;
           if ( I > .0005 ) RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
@@ -245,8 +245,9 @@ vec4 skySSR( vec3 vp, vec3 vd, float rough ) {
 float skyWet = skyG[ 5 ].x; if ( skyWet > 0. ) {
   vec3 wn = nonPerturbedNormal * mat3( viewMatrix ), wq = cameraPosition - vViewPosition * mat3( viewMatrix ); float up = smoothstep( .35, .9, wn.y );
   vec2 s = wq.xz * .37; float pud = sin( s.x + 1.7 * sin( s.y * .7 ) ) * sin( s.y * 1.13 + 1.3 * sin( s.x * .61 ) ) + .45 * sin( s.x * 3.1 + s.y * 1.3 ) * sin( s.y * 2.7 - s.x );
-  pud = smoothstep( .52, .66, pud ) * smoothstep( .985, .9985, wn.y ) * smoothstep( .45, 1., skyWet ); float k = skyWet * ( .25 + .75 * up ) * smoothstep( .3, .75, roughnessFactor );
-  diffuseColor.rgb *= 1. - .42 * k; roughnessFactor = mix( roughnessFactor, mix( .42, .05, pud ), k * mix( .8, 1., pud ) ); normal = normalize( mix( normal, nonPerturbedNormal, pud * .96 ) );
+  float skyRuis = smoothstep( .86, .98, skyWet );   // sous la pluie : pellicule d'eau partout, flaques plus larges
+  pud = smoothstep( .52 - .30 * skyRuis, .66 - .26 * skyRuis, pud ) * smoothstep( .985, .9985, wn.y ) * smoothstep( .45, 1., skyWet ); float k = skyWet * ( .25 + .75 * up ) * smoothstep( .3, .75, roughnessFactor );
+  diffuseColor.rgb *= 1. - .42 * k; roughnessFactor = mix( roughnessFactor, mix( mix( .42, .23, skyRuis ), .05, pud ), k * mix( .8, 1., pud ) ); normal = normalize( mix( normal, nonPerturbedNormal, pud * .96 ) );
 }
 ` + THREE.ShaderChunk.lights_physical_fragment;
   // alpha = part de lumiere indirecte du pixel : l'occlusion ecran n'agit que sur elle, les ombres de contact que sur le reste

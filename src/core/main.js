@@ -8,8 +8,8 @@ const Q = new URLSearchParams(location.search), boot = document.getElementById('
 const DATA = import.meta.env.BASE_URL + 'data/';
 const js = n => fetch(DATA + n + '.json').then(r => r.json()), bin = n => fetch(DATA + n + '.bin').then(r => r.arrayBuffer()).then(b => new Uint16Array(b));
 // Ordre de creation. ?only=ground,sky pour n'en charger que certains ; ?skip=traffic pour en exclure.
-const MODULES = { sky: '../world/sky.js', ground: '../world/ground.js', buildings: '../world/buildings.js', windmill: '../world/windmill.js', walls: '../world/walls.js', vegetation: '../world/vegetation.js', furniture: '../world/furniture.js', streetlights: '../world/streetlights.js', traffic: '../life/traffic.js', pedestrians: '../life/pedestrians.js', train: '../life/train.js', player: '../player/player.js', ui: '../ui/ui.js' };
-const files = import.meta.glob(['../world/*.js', '../life/*.js', '../player/*.js', '../ui/*.js']);
+const MODULES = { sky: '../world/sky.js', ground: '../world/ground.js', buildings: '../world/buildings.js', windmill: '../world/windmill.js', walls: '../world/walls.js', vegetation: '../world/vegetation.js', furniture: '../world/furniture.js', streetlights: '../world/streetlights.js', traffic: '../life/traffic.js', pedestrians: '../life/pedestrians.js', train: '../life/train.js', cyber: '../cyber/cyber.js', player: '../player/player.js', ui: '../ui/ui.js' };
+const files = import.meta.glob(['../world/*.js', '../cyber/cyber.js', '../life/*.js', '../player/*.js', '../ui/*.js']);
 async function main() {
   const names = ['meta', 'roads', 'buildings', 'water', 'vegetation', 'hedges', 'rail', 'osm'];
   const [tc, tf, ...js_] = await Promise.all([bin('terrain_core'), bin('terrain_far'), ...names.map(js)]);
@@ -33,7 +33,7 @@ async function main() {
   for (const [n, f] of Object.entries(MODULES)) {
     if ((only && !only.includes(n)) || skip.includes(n) || !files[f]) continue;
     if (ctx.perdu) return;
-    boot.firstElementChild.textContent = 'Chargement : ' + ({ sky: 'ciel', ground: 'sol et rivière', buildings: 'bâtiments', windmill: 'moulin', walls: 'murs et clôtures', vegetation: 'végétation', furniture: 'mobilier urbain', streetlights: 'éclairage public', traffic: 'circulation', pedestrians: 'habitants', train: 'gare', player: 'commandes', ui: 'interface' })[n] + '…';
+    boot.firstElementChild.textContent = 'Chargement : ' + ({ sky: 'ciel', ground: 'sol et rivière', buildings: 'bâtiments', windmill: 'moulin', walls: 'murs et clôtures', vegetation: 'végétation', furniture: 'mobilier urbain', streetlights: 'éclairage public', traffic: 'circulation', pedestrians: 'habitants', train: 'gare', cyber: 'année 2077', player: 'commandes', ui: 'interface' })[n] + '…';
     try { const t0 = performance.now(); ctx.modules[n] = await (await files[f]()).create(ctx); console.info(`[${n}] pret en ${Math.round(performance.now() - t0)} ms`); }
     catch (e) { console.error(`[${n}]`, e); }
   }

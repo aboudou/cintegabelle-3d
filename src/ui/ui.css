@@ -82,6 +82,11 @@
 #ui .cg-go:hover{background:#c25a32}
 .cg-intro .cg-credit{left:max(6vw,24px);max-width:none;right:16px}
 
+.cg-gos{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+#ui .cg-gos .cg-go{margin-top:0}
+#ui .cg-go2{background:#f6ee2a;color:#0b0c10}
+#ui .cg-go2:hover{background:#fff75c}
+
 .cg-toast{position:absolute;left:50%;top:calc(84px + env(safe-area-inset-top));transform:translateX(-50%);max-width:min(440px,calc(100vw - 32px));width:max-content;box-sizing:border-box;background:var(--slate);border-radius:10px;padding:10px 16px;text-align:center;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
 .cg-toast.on{opacity:1;visibility:visible}
 .cg-veil{position:absolute;inset:0;background:#12151a;opacity:0;pointer-events:none}
@@ -116,3 +121,22 @@
 }
 @media (max-height:520px) and (max-width:950px){.cg-panel{bottom:8px;max-height:calc(100dvh - 16px);z-index:2}.cg-map{flex-direction:row}.cg-map aside{max-height:none;width:260px;order:-1}.cg-map .cg-credit{left:260px}.cg-stick{bottom:84px}}
 @media (prefers-reduced-motion:reduce){#ui *{transition:none!important}}
+
+/* 2077 : fond noir bleute, jaune acide, cyan ; coins coupes */
+.cg-2077 #ui{--ink:#d9f6fb;--dim:#8fb9c2;--slate:rgba(6,10,15,.94);--line:rgba(39,230,255,.24);--brick:#f6ee2a;--email:#f6ee2a}
+.cg-2077 .cg-plaque{color:#0b0c10;border-radius:0;box-shadow:none;letter-spacing:.02em;padding:8px 26px 9px 16px;clip-path:polygon(0 0,100% 0,100% calc(100% - 13px),calc(100% - 13px) 100%,0 100%)}
+.cg-2077 .cg-bar,.cg-2077 .cg-panel{border-radius:0;box-shadow:inset 0 0 0 1px rgba(39,230,255,.38),inset 0 2px 0 #27e6ff}
+.cg-2077 .cg-bar{clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)}
+.cg-2077 #ui :is(.cg-bar>*,.cg-row button,.cg-seg button,.cg-line,.cg-x,.cg-alt button,.cg-zoom button,.cg-go){border-radius:0}
+.cg-2077 #ui .cg-bar>:hover,.cg-2077 #ui .cg-bar [aria-expanded=true]{background:rgba(39,230,255,.16)}
+.cg-2077 #ui #cg-b-cyber{color:#f6ee2a}
+.cg-2077 #ui :is(.cg-row,.cg-seg) [aria-pressed=true],.cg-2077 #ui :is(.cg-row,.cg-seg) [aria-pressed=true]:hover,.cg-2077 #ui .cg-go{color:#0b0c10;background:#f6ee2a}
+.cg-2077 #ui .cg-go2{background:#27e6ff}
+.cg-2077 #ui .cg-check input:checked{background:#27e6ff}
+.cg-2077 .cg-check input:checked::after{background:#0b0c10}
+.cg-2077 .cg-mini{box-shadow:0 0 0 2px #27e6ff,0 0 22px rgba(39,230,255,.35)}
+.cg-2077 :is(.cg-mini canvas,.cg-map>canvas){filter:invert(1) hue-rotate(165deg) saturate(1.7) brightness(.82) contrast(1.12)}
+.cg-2077 .cg-map{background:#0a1016}
+.cg-2077 .cg-map aside{background:#070b10}
+.cg-2077 .cg-map .cg-credit{color:#bfe9f0;background:rgba(6,10,15,.86)}
+.cg-2077 .cg-toast{border-radius:0;border-left:3px solid #f6ee2a}

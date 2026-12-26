@@ -6,6 +6,7 @@ import { S0 } from '../world/ground_track.js';
 import { buildStation } from '../world/station.js';
 import { makeGeometries, trainMaterial, DIM, DEST } from './trainModel.js';
 import { INVISIBLE } from './carModels.js';
+import { CY } from '../cyber/etat.js';
 const QUAI_T = 240, ABSENT = 25, DEMI = DIM.long / 2, VMAX = 34, DT = .05, LARG = 1.46;
 /** courbe de depart : effort limite puis puissance limitee, a-coup borne ; distance parcourue selon le temps, jusqu'a la distance D */
 function courbe(D, a0, puiss, jerk) { const d = [0], v = [0]; let x = 0, u = 0, a = 0; while (x < D) { const but = u > VMAX ? 0 : Math.min(a0, puiss / Math.max(u, 1)) * Math.min(1, (VMAX - u) / 2 + .02); a += Math.max(-jerk * DT, Math.min(jerk * DT, but - a)); u += a * DT; x += u * DT; d.push(x); v.push(u); if (d.length > 6000) break; } return { d, v, T: (d.length - 1) * DT }; }
@@ -32,7 +33,7 @@ export async function create(ctx) {
   // vantaux : [caisse, z de la porte] x cotes x moities. Seul le cote du quai s'ouvre.
   const PT = [[0, DIM.porteBout], [1, -DIM.porteMil], [1, DIM.porteMil], [2, -DIM.porteMil], [2, DIM.porteMil], [3, DIM.porteBout]], mir = new THREE.Matrix4(), portes = o => { let n = 0; for (const [c, z] of PT) for (const cote of [1, -1]) { X.setFromMatrixColumn(caisse[c], 0); const l = axe(state.s, A), quai = (X.x * l.dz - X.z * l.dx) * cote > 0, e = quai ? o : 0, sort = Math.min(1, e * 4) * .055, gl = Math.max(0, (e - .2) / .8) * .64; for (const h of [1, -1]) { mir.makeRotationY(cote > 0 ? 0 : Math.PI).setPosition(cote * sort, 0, z); R.makeTranslation(0, 0, h * gl); (h > 0 ? I.vantail : I.vantailB).setMatrixAt(n, M.multiplyMatrices(caisse[c], mir).multiply(R)); } n++; } I.vantail.instanceMatrix.needsUpdate = I.vantailB.instanceMatrix.needsUpdate = true; };
   // ---------------- horaires ----------------
-  const service = () => { const h = ctx.time.hours; return h >= 5.5 && h < 23; }, dest = () => { state.destination = DEST[state.sens < 0 ? 0 : 1]; U.uDest.value = state.sens < 0 ? 0 : 1; U.uFront.value = state.sens < 0 ? 1 : -1; };
+  const service = () => { const h = ctx.time.hours; return CY.on || h >= 5.5 && h < 23; }, dest = () => { state.destination = DEST[state.sens < 0 ? 0 : 1]; U.uDest.value = state.sens < 0 ? 0 : 1; U.uFront.value = state.sens < 0 ? 1 : -1; };
   const phase = (p, t = 0) => { state.phase = p; state.t = t; dest(); };
   const q = (ctx.params?.get('ter') || '').split(','); let rythme = q[2] !== undefined ? +q[2] : 1, force = !!q[0]; if (q[3]) state.sens = state.cote = +q[3]; phase(service() || force ? 'quai' : 'absent', 6);
   if (q[0] === 'arrivee') { state.sens = -state.cote; phase('arrivee', +q[1] || 0); } else if (q[0]) phase(q[0], +q[1] || 0);
