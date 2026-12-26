@@ -1,0 +1,13 @@
+node_modules
+dist
+pipeline/raw
+pipeline/cache
+shots
+__pycache__
+.venv
+pipeline/photos
+HD.md
+pipeline/corrections/*_planches
+pipeline/walls_terrain.json.bak
+.DS_Store
+*.log

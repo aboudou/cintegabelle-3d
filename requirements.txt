@@ -1,0 +1,8 @@
+numpy
+pillow
+pyproj
+scipy
+shapely
+opencv-python-headless
+contourpy
+mapbox_earcut

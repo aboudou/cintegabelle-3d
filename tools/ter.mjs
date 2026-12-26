@@ -1,0 +1,8 @@
+// Banc d'essai du TER : node tools/ter.mjs <port> <prefixe> "<parametres url>" "<caisse 0-3>:<x lateral>,<hauteur>,<z le long>,<visee x>,<visee y>,<visee z>[,<champ>]" ... (repere de la caisse, x > 0 vers le quai oppose)
+import { chromium } from 'playwright-core'; import { mkdirSync } from 'node:fs';
+const [port, prefix, q, ...vs] = process.argv.slice(2); mkdirSync('shots', { recursive: true });
+const b = await chromium.launch({ ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : { channel: 'chrome' }), headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] }), pg = await b.newPage({ viewport: { width: +(process.env.LARG || 1100), height: +(process.env.HAUT || 700) } }), log = [];
+pg.on('console', m => ['error', 'warning'].includes(m.type()) && log.push(m.text().slice(0, 900))); pg.on('pageerror', e => log.push('PAGEERROR ' + e.message));
+await pg.goto(`http://localhost:${port}/?pos=-965,770&ter=quai,30,0&${q || 'only=sky,ground,train'}`); await pg.waitForFunction('window.__ready', null, { timeout: 60000 });
+let n = 0; for (const v of vs) { const [c, r] = v.split(':'); await pg.evaluate(([c, r]) => { const m = __app.modules.train.cars[c], k = __app.camera, V = __app.THREE.Vector3, a = new V(r[0], r[1], r[2]).applyMatrix4(m), t = new V(r[3], r[4], r[5]).applyMatrix4(m); k.position.copy(a); k.fov = r[6] || 55; k.updateProjectionMatrix(); k.lookAt(t); }, [+c, r.split(',').map(Number)]); await pg.waitForTimeout(700); await pg.screenshot({ path: `shots/${prefix}_${n++}.png` }); }
+console.log(await pg.evaluate(() => JSON.stringify({ calls: __app.renderer.info.render.calls, tris: __app.renderer.info.render.triangles })), [...new Set(log)].slice(0, 6).join('\n')); await b.close();

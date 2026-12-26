@@ -1,0 +1,108 @@
+# Cintegabelle 3D
+
+Une promenade à pied dans Cintegabelle (Haute-Garonne), dans le navigateur, à l'heure, à la saison et par le temps de votre choix. Le village est reconstruit à partir de données publiques : relevés laser, vues aériennes, cadastre et OpenStreetMap.
+
+**[Visiter le village →](https://aboudou.github.io/cintegabelle-3d/)**
+
+![La place près du pont](docs/images/pont-place.jpg)
+
+| | |
+|---|---|
+| ![Rue de la République](docs/images/rue-republique.jpg) | ![Le parvis de l'église](docs/images/parvis.jpg) |
+| ![Le pont sur l'Ariège](docs/images/pont-ariege.jpg) | ![Le moulin du Calvaire](docs/images/moulin.jpg) |
+| ![Le village et le pont vus du ciel](docs/images/vue-aerienne.jpg) | ![Mur de galets et de brique](docs/images/galets.jpg) |
+
+Projet personnel, sans lien avec la commune, l'IGN ou la SNCF.
+
+## La visite
+
+- **Marcher :** souris pour regarder, ZQSD ou flèches pour avancer, Maj pour courir, F pour survoler le village, H pour masquer l'interface. Sur écran tactile, pouce gauche pour marcher et pouce droit pour regarder.
+- **Heure, saison, météo :** le soleil suit sa position réelle à Cintegabelle. Les arbres perdent leurs feuilles, le brouillard se lève, les lampadaires s'allument.
+- **Vie :** voitures, piétons, chiens en laisse, et un TER qui dessert la gare.
+- **Carte :** un clic pour aller où l'on veut, plus des visites rapides (mairie, église, pont, moulin, gare).
+- **« Voir en vrai » :** ouvre Google Street View au même endroit, pour comparer.
+
+### Matériel
+Prévu pour un ordinateur récent avec une bonne carte graphique. Le premier chargement est long : le site complet pèse environ 180 Mo. Si l'image saccade, choisir **Réglages > Qualité > Fluide** ; c'est le réglage par défaut sur téléphone et tablette. Testé seulement avec Chrome sur Mac.
+
+## Ce qui est réel, ce qui est supposé
+
+La forme du village est mesurée. Son apparence, vue de la rue, est en grande partie imaginée.
+
+| Élément | D'où il vient | Fiabilité |
+|---|---|---|
+| Relief | Laser aéroporté (LiDAR HD) | Bonne |
+| Bâtiments (1 469) | BD TOPO, recalée sur le cadastre et la vue aérienne à 5 cm | Bonne au centre, correcte ailleurs |
+| Toits | Forme ajustée au laser, écart médian d'environ 5 cm | Bonne, sauf 175 bâtiments dont une partie du toit est standard |
+| Rues, trottoirs, places | Relevés sur la vue aérienne à 5 cm | La moitié des bords à moins de 15-20 cm, la plupart à moins de 50 cm |
+| Murs, clôtures, haies | Laser et vue aérienne, tracés à la main au centre, semi-automatiques ailleurs | Environ 4 tracés sur 5 sont justes hors du centre ; grillages et murets bas souvent absents |
+| Arbres (≈ 14 000) | Position et taille mesurées au laser | Bonne ; **l'espèce est supposée** |
+| Matériau des murs | BD TOPO, connu pour environ la moitié des bâtiments | Partielle |
+| **Façades** : teintes, portes, fenêtres, volets | **Générées** | **Imaginées**, sauf l'exception ci-dessous |
+| Intérieurs, vitrines | Générés | Imaginés |
+| Commerces | Noms et positions d'OpenStreetMap | Dépend de la mise à jour d'OpenStreetMap |
+| Lampadaires, plaques d'égout, jardinières, panneaux d'entrée | Placés de façon plausible | Supposés |
+| Habitants, véhicules | Générés | Fictifs |
+
+**Exception :** la façade de l'église, le moulin du Calvaire, la gare et quelques maisons ont été modélisés d'après des photos.
+
+### Limites des sources
+- **Vu du ciel, on ne voit pas les murs.** C'est la limite principale : une vue aérienne donne les toits, le sol et l'emprise des bâtiments, mais ni la couleur d'un enduit ni la position d'une fenêtre.
+- **Street View n'est pas utilisé.** Les règles de Google interdisent d'en extraire des images ou des informations. Son équivalent libre, [Panoramax](https://panoramax.fr/), n'avait aucune photo du bourg en décembre 2026.
+- **Les sources n'ont pas le même âge :** vue aérienne à 5 cm de début 2022 au plus tard, laser de mai 2022, photo aérienne à 20 cm de juin 2025. Une construction, une démolition ou un arbre abattu depuis peuvent manquer.
+- **Les arbres et les ombres cachent le sol.** Certains bords de rue sont déduits, surtout sous les platanes de l'avenue du Lauragais et de l'avenue de la Gare.
+- **Le laser confond parfois** le bord d'un toit avec un arbre, ou la cime d'un arbre avec un pont. Les cas repérés sont corrigés, il peut en rester.
+- **Les petits escaliers** n'ont pas toujours le bon nombre de marches : il est calculé d'après la pente.
+- **La zone détaillée** couvre 2 km × 2 km autour du bourg. Au-delà, le paysage est simplifié. Les hameaux n'y figurent pas.
+
+### Signaler une erreur
+Ouvrez une [issue](https://github.com/aboudou/cintegabelle-3d/issues) avec le nom de la rue et, si possible, une capture. Évitez les photos où l'on voit une personne, une plaque d'immatriculation ou un numéro de maison. Si votre maison est reconnaissable et que cela vous gêne, demandez-le de la même façon : elle sera remplacée par une version générique.
+
+## Sources et licences
+
+| Données | Producteur | Licence |
+|---|---|---|
+| LiDAR HD, BD TOPO, BD ORTHO, PCRS | [IGN](https://geoservices.ign.fr/) | Licence Ouverte 2.0 |
+| Parcellaire Express (cadastre) | IGN / DGFiP | Licence Ouverte 2.0 |
+| Rues, commerces, mobilier | © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL |
+| Textures de base | [Poly Haven](https://polyhaven.com/), liste dans `pipeline/fetch_cc0.py` | CC0 |
+
+Les fichiers de `public/data` dérivés d'OpenStreetMap restent sous ODbL. Les crédits affichés dans l'application doivent rester visibles.
+
+Le code n'a pas encore de licence : sans elle, sa réutilisation n'est pas autorisée par défaut.
+
+## Développer
+
+```bash
+npm install
+npm run dev -- --open
+```
+
+`npm run build` produit le site statique dans `dist/`. Chaque envoi sur `main` le publie sur GitHub Pages.
+
+| Dossier | Contenu |
+|---|---|
+| `src/core` | démarrage, altitude, collisions, position du soleil |
+| `src/world` | sol, bâtiments, végétation, mobilier, ciel et rendu |
+| `src/life` | circulation, piétons, train |
+| `src/player`, `src/ui` | déplacement, carte, interface |
+| `public/data` | données préparées pour l'application |
+| `pipeline` | scripts Python et Node qui fabriquent ces données |
+| `pipeline/corrections` | corrections relevées sur la vue aérienne et le cadastre |
+
+Conventions techniques : [PLAN.md](PLAN.md). Ajouter une maison d'après photos : [PHOTOS.md](PHOTOS.md).
+
+<details><summary>Régénérer les données</summary>
+
+Python avec `pip install -r requirements.txt`, puis, dans l'ordre, dans `pipeline/` : `fetch.py`, `fetch_pcrs.py`, `fetch_cc0.py`, `prepare.py`, `player_roofs.py`, `buildings_roofs.py`, `buildings_tex_hd.py`, `walls.py`, `ground_ortho.py`, `ground_detail.py`, `ground.py`, `walls.py`, `vegetation.py`, `vegetation_tex.py`. Relancer toujours `buildings_roofs.py` après `prepare.py`. Prévoir environ 2 Go de données brutes.
+
+Véhicules : `sh pipeline/vehicles/all.sh` puis `node pipeline/vehicles/train.mjs`. Habitants : `node src/life/humanModel_bake.mjs`.
+</details>
+
+<details><summary>Contrôles automatiques</summary>
+
+- `node src/world/buildings_check.js` : portes, fenêtres et toits bien placés.
+- `node src/life/check.mjs [heure] [graine] [minutes]` : circulation et piétons sans collision.
+- `python pipeline/walls_check.py 900` : aucune rue bloquée par un mur.
+- `node tools/perf.mjs <port>` : temps de calcul par image.
+</details>
