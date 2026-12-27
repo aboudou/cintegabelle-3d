@@ -45,6 +45,8 @@
 #ui .cg-row [aria-pressed=true],#ui .cg-seg [aria-pressed=true]{background:var(--brick);color:#fff}
 #ui .cg-row [aria-pressed=true]:hover,#ui .cg-seg [aria-pressed=true]:hover{background:#c25a32}
 .cg-short{margin-top:10px}
+[data-seg=quality]{display:grid;grid-template-columns:repeat(3,1fr)}
+.cg-note{margin:8px 0 0;font-size:13px;line-height:1.35;color:var(--dim)}
 .cg-seg small{display:block;font-size:12px;opacity:.88;margin-top:1px}
 .cg-checks{margin-top:14px}
 .cg-check{display:flex;align-items:center;justify-content:space-between;min-height:44px;border-top:1px solid var(--line);cursor:pointer;pointer-events:auto}
@@ -53,6 +55,8 @@
 .cg-check input:checked{background:var(--brick)}
 .cg-check input:checked::after{transform:translateX(18px)}
 #ui .cg-line{display:block;width:100%;min-height:44px;margin-top:4px;border-radius:8px;background:rgba(244,239,230,.1)}
+#ui a.cg-line{box-sizing:border-box;margin-top:14px;padding:7px 10px;text-align:center;text-decoration:none;line-height:1.3}
+.cg-line small{display:block;font-size:12px;opacity:.88}
 .cg-keys{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;font-size:14px}
 .cg-keys dt{color:var(--dim)}
 #ui kbd{display:inline-block;min-width:1.1em;padding:0 6px;margin:0 2px;border:1px solid currentColor;border-radius:4px;font:inherit;font-size:.88em;line-height:1.5;text-align:center;opacity:.92}

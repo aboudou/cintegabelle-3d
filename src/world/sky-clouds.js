@@ -2,7 +2,7 @@
 // Le resultat est une carte de l'hemisphere (projection equivalente, donc sans etirement au zenith) recalculee par tuiles ; le dome n'y lit que
 // lumiere solaire recue, lumiere du ciel, opacite et distance : la couleur suit l'heure a chaque image. Deux cartes en fondu, decalees par le vent.
 import * as THREE from 'three';
-import { CLOUD_TILE } from './sky-chunks.js';
+import { CLOUD_TILE, GN } from './sky-chunks.js';
 const V = v => ({ value: v });
 export const cloudU = { uCA: V(null), uCB: V(null), uCMix: V(0), uCAge: V(new THREE.Vector4()), uN3: V(null) };
 export const BASE = 1250, WIND = new THREE.Vector2(6.5, 2.6), START = new THREE.Vector2(464, -2608);
@@ -27,7 +27,7 @@ float dens( vec3 p, float c, bool fine ) {
   return clamp( d, 0., 1. ) * mix( .55, 1.25, h );
 }`;
 export function createClouds(ctx, gi) {
-  const { renderer } = ctx, { pass, mk } = gi, N = 96, low = ctx.quality === 'low', SZ = low ? 1024 : ctx.quality === 'ultra' ? 2560 : 2048, TILES = low ? 4 : 8;
+  const { renderer } = ctx, { pass, mk } = gi, N = ctx.mini ? 64 : 96, low = ctx.quality === 'low', SZ = ctx.mini ? 512 : low ? 1024 : ctx.quality === 'ultra' ? 2560 : 2048, TILES = low ? 4 : 8;
   // --- bruit 3D raccordable
   const n3 = new THREE.WebGL3DRenderTarget(N, N, N, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); n3.texture.wrapS = n3.texture.wrapT = n3.texture.wrapR = THREE.RepeatWrapping;
   const nm = mk(/* glsl */`varying vec2 vUv; uniform float uZ;
@@ -73,7 +73,7 @@ void main() {
   gl_FragColor = vec4( sqrt( clamp( o.rg, 0., 1. ) ), o.b, clamp( o.a / 60000., 0., 1. ) );
 }`, U);
   const sm = mk(fieldGLSL + /* glsl */`uniform vec3 uL; varying vec2 vUv;
-void main() { vec2 x = ( ( vUv * ${256}. - 1. ) / 254. - .5 ) * ${CLOUD_TILE}.; vec3 l = normalize( vec3( uL.x, max( uL.y, .16 ), uL.z ) ), p = vec3( x.x, 40., x.y ); float o = 0., t0 = ( ${BASE}. - 40. ) / l.y, dt = uThick / l.y / 7.;
+void main() { vec2 x = ( ( vUv * ${GN}. - 1. ) / ${GN - 2}. - .5 ) * ${CLOUD_TILE}.; vec3 l = normalize( vec3( uL.x, max( uL.y, .16 ), uL.z ) ), p = vec3( x.x, 40., x.y ); float o = 0., t0 = ( ${BASE}. - 40. ) / l.y, dt = uThick / l.y / 7.;
   for ( int i = 0; i < 7; i ++ ) { vec3 q = p + l * ( t0 + dt * ( float( i ) + .5 ) ); o += dens( q, cov( q.xz ), false ); } gl_FragColor = vec4( exp( - o * min( dt, 420. ) * .012 ) ); }`, U, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor, transparent: true });
   let cur = 0, tile = 0, frame = 0, mix = 1, primed = 0; const off = new THREE.Vector2(), age = cloudU.uCAge.value;
   const put = n => { const m = M[cur]; if (n === 0) m.off.copy(off); U.uOff.value.copy(m.off); const s = SZ / TILES; U.uRect.value.set((n % TILES) / TILES, ((n / TILES) | 0) / TILES, 1 / TILES); pass(mm, m.t, [(n % TILES) * s, ((n / TILES) | 0) * s, s, s]); };

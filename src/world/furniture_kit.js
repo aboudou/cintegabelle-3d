@@ -1,7 +1,7 @@
 // Outils du mobilier : modeles detailles (aretes adoucies, tours, tubes, tole pliee) fondus dans un seul materiau, en deux finesses par case de 80 m.
 // Couleur, rugosite, metal et genre sont portes par les sommets ; le grain vient des matieres photographiees du sol (ground_tex.js), en metres reels.
 import * as THREE from 'three';
-import { LITE, jetable } from '../core/lite.js';
+import { LITE, MINI, jetable } from '../core/lite.js';
 import { U as SOL } from './ground_shader.js';
 export const lin = c => { const k = new THREE.Color(c); return [k.r, k.g, k.b]; };
 /** genre : [indice, rugosite, metal] */
@@ -98,7 +98,7 @@ const tex = (c, srgb = true, rep = true) => { const t = jetable(new THREE.Canvas
 let sd = 7; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
 /** atlas : plaques de rue + panneaux. rect(nom) -> [u, v, du, dv] */
 export function signAtlas(names) {
-  const W = 2048, rows = Math.ceil(names.length / 6) * 170, Hc = rows + 2048, ech = LITE ? .5 : 1, [c, g] = canvas(W * ech, Hc * ech), map = new Map(), put = (k, x, y, w, h) => map.set(k, [(x + 1) / W, 1 - (y + h - 1) / Hc, (w - 2) / W, (h - 2) / Hc]);
+  const W = 2048, rows = Math.ceil(names.length / 6) * 170, Hc = rows + 2048, ech = MINI ? .375 : LITE ? .5 : 1, [c, g] = canvas(W * ech, Hc * ech), map = new Map(), put = (k, x, y, w, h) => map.set(k, [(x + 1) / W, 1 - (y + h - 1) / Hc, (w - 2) / W, (h - 2) / Hc]);
   g.scale(ech, ech); g.fillStyle = '#888'; g.fillRect(0, 0, W, Hc); g.textAlign = 'center'; g.textBaseline = 'middle';
   const fit = (t, x, y, w, px, font, col) => { g.fillStyle = col; let s = px; do { g.font = font.replace('$', s); s -= 2; } while (g.measureText(t).width > w && s > 8); g.fillText(t, x, y); };
   const rr = (x, y, w, h, r, f) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = f; g.fill(); };

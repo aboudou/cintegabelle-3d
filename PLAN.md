@@ -46,6 +46,7 @@ Zone détaillée de 2 km × 2 km centrée sur le bourg (rives de l'Ariège, pont
 - **Données** : `public/data/*.json`, formats dans `pipeline/prepare.py`. Codes matériaux cadastraux, un chiffre par matériau. Murs : 1 pierre, 2 meulière, 3 béton, 4 brique, 5 aggloméré, 6 bois, 9 autre, 0 inconnu. Toit : 1 tuile, 2 ardoise, 3 zinc/alu, 4 béton.
 - **Budget pour toute la scène** : 60 i/s sur un portable récent, < 700 appels de rendu, < 5 M triangles, chargement < 10 s. Fusionner et instancier systématiquement.
 - **Ressources** : tout est procédural ou issu des données ci-dessus. Aucun modèle ni texture tiers.
+- **Versions** : `ctx.profil.profil` vaut `mini | lite | low | high | ultra` (`src/core/profil.js`). `ctx.lite` est vrai pour `mini` et `lite`, `ctx.mini` pour `mini` seul ; `ctx.quality` y vaut `low`. Les positions (arbres, sol, bâtiments) restent identiques dans toutes les versions. Essai : `?quality=mini`.
 - **URL de test** : `?t=21.5&day=172&pos=x,z,hauteur&yaw=deg&pitch=deg&only=…&skip=…` (yaw 0 = nord, 90 = est).
 - **Captures** : `node tools/shot.mjs <port> <préfixe> "<requête>" "<requête>"` écrit dans `shots/` et affiche erreurs, i/s, appels, triangles.
 - **Repères (x, z)** : église Notre-Dame et son clocher octogonal (−17, −71) à (0, −95), mairie (−59, −182), boulangerie (−52, −169), boucherie (−78, −153), pharmacie voisine, pont sur l'Ariège de (37, 107) à (161, 212), tablier bombé.

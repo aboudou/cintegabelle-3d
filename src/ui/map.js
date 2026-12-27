@@ -1,4 +1,4 @@
-import { LITE } from '../core/lite.js';
+import { LITE, MINI } from '../core/lite.js';
 import { customCollision } from '../world/buildings_custom.js';
 // Plan du village dessine en canvas : fond vectoriel en metres (Path2D) + etiquettes a l'echelle de l'ecran.
 const FONT = 'system-ui,-apple-system,"Segoe UI",sans-serif';
@@ -62,7 +62,7 @@ export function makeMap(ctx, names, spots) {
 
 /** Mini-carte : fond rendu une seule fois, puis simple recopie d'un carre autour du promeneur. */
 export function makeMini(map, H, canvas) {
-  const K = LITE ? 1 : 1.5, sheet = document.createElement('canvas'); sheet.width = sheet.height = 2 * H * K; map.base(sheet.getContext('2d'), sheet.width, sheet.height, 0, 0, K); let last = '';
+  const K = MINI ? .6 : LITE ? 1 : 1.5, sheet = document.createElement('canvas'); sheet.width = sheet.height = 2 * H * K; map.base(sheet.getContext('2d'), sheet.width, sheet.height, 0, 0, K); let last = '';
   return (x, z, yaw) => {
     const s = Math.min(devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * s); if (!w) return; const key = [x.toFixed(1), z.toFixed(1), yaw.toFixed(2), w].join(); if (key === last) return; last = key;
     if (canvas.width !== w) canvas.width = canvas.height = w; const g = canvas.getContext('2d'), span = 170 * K; g.fillStyle = '#e4dcc9'; g.fillRect(0, 0, w, w); g.imageSmoothingQuality = 'high';

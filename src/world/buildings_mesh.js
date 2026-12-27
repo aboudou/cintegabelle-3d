@@ -83,7 +83,7 @@ async function strip(url, colorSpace, aniso) {
 /** quality=low : ancien materiau et ancienne texture ; sinon materiau HD */
 export async function makeMaterial(ctx) { return ctx.quality === 'low' ? lowMaterial(ctx) : (await import('./buildings_mat.js')).hdMaterial(ctx); }
 async function lowMaterial(ctx) {
-  const an = Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy()), b = ctx.baseUrl + 'tex/', [alb, nrm] = await Promise.all([strip(b + 'buildings_alb.webp', THREE.SRGBColorSpace, an), strip(ctx.texUrl + 'buildings_nrm.webp', THREE.NoColorSpace, an)]);
+  const an = Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy()), b = ctx.baseUrl + 'tex/', [alb, nrm] = await Promise.all([strip(b + (ctx.mini ? 's/' : '') + 'buildings_alb.webp', THREE.SRGBColorSpace, an), strip(ctx.texUrl + 'buildings_nrm.webp', THREE.NoColorSpace, an)]);
   const U = { tAlb: { value: alb }, tNrm: { value: nrm }, uNight: ctx.uniforms.night, uLit: { value: 0 }, uShop: { value: 1 } }, m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   m.onBeforeCompile = s => { Object.assign(s.uniforms, U); cyUniforms(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>

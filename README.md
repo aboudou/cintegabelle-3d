@@ -32,9 +32,21 @@ Le bouton **2077** (touche N, ou `?annee=2077` dans l'adresse) transforme le vil
 Les rues, les bâtiments et leurs volumes restent les vrais. Tout le reste est inventé, enseignes et marques comprises. L'ambiance s'inspire du jeu *Cyberpunk 2077*, sans en reprendre d'image, de logo ni de marque. Ce projet n'a aucun lien avec son éditeur.
 
 ### Matériel
-Prévu pour un ordinateur récent avec une bonne carte graphique. Le premier chargement est long : environ 140 Mo sur ordinateur et 65 Mo sur téléphone. Mieux vaut éviter le réseau mobile. Si l'image saccade, choisir **Réglages > Qualité > Fluide**.
+Prévu pour un ordinateur récent avec une bonne carte graphique. Le premier chargement est long et mieux vaut éviter le réseau mobile. Cinq versions existent, dans **Réglages > Qualité de l'image** :
 
-Les téléphones et tablettes reçoivent une version allégée, avec des textures plus petites, pour tenir dans la mémoire que le système accorde à une page. Testé avec Chrome sur Mac et Safari sur iPhone simulé (iOS 26).
+| Version | Pour | Mémoire graphique | À charger |
+|---|---|---|---|
+| Économe | téléphones et ordinateurs qui manquent de mémoire | 390 Mo | 37 Mo |
+| Allégée | téléphones et tablettes récents, ordinateurs de 4 Go | 700 Mo | 60 Mo |
+| Fluide | ordinateurs de 8 Go ou à puce graphique Intel intégrée, ou si l'image saccade | 850 Mo | 115 Mo |
+| Détaillée | ordinateurs récents | 2 Go | 145 Mo |
+| Ultra | cartes graphiques puissantes | 2,3 Go | 145 Mo |
+
+La version Économe garde les mêmes rues, bâtiments, murs et arbres. Elle retire les habitants et simplifie les textures et les ombres.
+
+**Choix automatique.** Un navigateur ne dit jamais combien de mémoire est libre. Le site estime donc la version d'après l'appareil : mémoire installée sur Chrome, Edge et Android, taille d'écran sur iPhone, carte graphique ailleurs. Si la page s'arrête quand même en cours de visite, elle repart une version plus bas. Un choix fait dans les réglages est retenu.
+
+Testé avec Chrome sur Mac et Safari sur iPhone simulé (iOS 26).
 
 ## Ce qui est réel, ce qui est supposé
 
@@ -93,7 +105,7 @@ npm run dev -- --open
 
 | Dossier | Contenu |
 |---|---|
-| `src/core` | démarrage, altitude, collisions, position du soleil |
+| `src/core` | démarrage, choix de la version, altitude, collisions, position du soleil |
 | `src/world` | sol, bâtiments, végétation, mobilier, ciel et rendu |
 | `src/life` | circulation, piétons, train |
 | `src/cyber` | mode 2077 : état et shaders, enseignes, décor, voitures, ciel |
@@ -106,7 +118,7 @@ Conventions techniques : [PLAN.md](PLAN.md). Ajouter une maison d'après photos 
 
 <details><summary>Régénérer les données</summary>
 
-Python avec `pip install -r requirements.txt`, puis, dans l'ordre, dans `pipeline/` : `fetch.py`, `fetch_pcrs.py`, `fetch_cc0.py`, `prepare.py`, `player_roofs.py`, `buildings_roofs.py`, `buildings_tex_hd.py`, `walls.py`, `ground_ortho.py`, `ground_detail.py`, `ground.py`, `walls.py`, `vegetation.py`, `vegetation_tex.py`, `mobile_tex.py` (images réduites pour téléphone, à relancer après tout changement de texture). Relancer toujours `buildings_roofs.py` après `prepare.py`. Prévoir environ 2 Go de données brutes.
+Python avec `pip install -r requirements.txt`, puis, dans l'ordre, dans `pipeline/` : `fetch.py`, `fetch_pcrs.py`, `fetch_cc0.py`, `prepare.py`, `player_roofs.py`, `buildings_roofs.py`, `buildings_tex_hd.py`, `walls.py`, `ground_ortho.py`, `ground_detail.py`, `ground.py`, `walls.py`, `vegetation.py`, `vegetation_tex.py`, `mobile_tex.py` puis `mini_tex.py` (images réduites des versions Allégée et Économe, à relancer après tout changement de texture ou de sol). Relancer toujours `buildings_roofs.py` après `prepare.py`. Prévoir environ 2 Go de données brutes.
 
 Véhicules : `sh pipeline/vehicles/all.sh` puis `node pipeline/vehicles/train.mjs`. Habitants : `node src/life/humanModel_bake.mjs`.
 </details>
@@ -117,4 +129,6 @@ Véhicules : `sh pipeline/vehicles/all.sh` puis `node pipeline/vehicles/train.mj
 - `node src/life/check.mjs [heure] [graine] [minutes]` : circulation et piétons sans collision.
 - `python pipeline/walls_check.py 900` : aucune rue bloquée par un mur.
 - `node tools/perf.mjs <port>` : temps de calcul par image.
+- `node tools/memoire.mjs <port> "quality=mini"` : mémoire utilisée, à vérifier après tout ajout (`NOBC=1` pour imiter un téléphone).
+- `node src/core/profil_check.mjs` et `node tools/versions.mjs <port>` : version choisie selon l'appareil, reprise après un arrêt.
 </details>

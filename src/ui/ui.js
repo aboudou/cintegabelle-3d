@@ -4,7 +4,9 @@ import { localToWgs, sunTimes } from './geo.js';
 import { streetNames, places, fold } from './names.js';
 import { makeMap, makeMini, makeBig } from './map.js';
 import { makeVisits } from './visits.js';
+import { NIVEAUX, NOMS } from '../core/profil.js';
 
+const GITHUB = 'https://github.com/aboudou/cintegabelle-3d';
 const CREDITS = '© IGN – LiDAR HD, BD TOPO, BD ORTHO, PCRS (Licence Ouverte 2.0) ; © contributeurs OpenStreetMap (ODbL)';
 const I = { clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.4 2"/>', map: '<path d="M9 4 3.5 6.2v13.6L9 17.6l6 2.4 5.5-2.2V4.2L15 6.4 9 4zM9 4v13.6M15 6.4V20"/>', eye: '<path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>', bird: '<path d="M2.5 9.5c4-2.6 7-1.6 9.5 3 2.5-4.6 5.5-5.6 9.5-3"/><path d="M8 18.5h8"/>', walk: '<circle cx="13" cy="4.6" r="1.8"/><path d="m8 21 3-6.2-1.2-5.3L6.6 11v3.2M11 14.8l3.6 2.4L15.6 21M9.8 9.5l3-1.2 2 3.2 3 1"/>', gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', photo: '<path d="M4 8h3.4l1.4-2.2h6.4L16.6 8H20v10.5H4z"/><circle cx="12" cy="13" r="3.2"/>', close: '<path d="m6 6 12 12M18 6 6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', up: '<path d="m6 14.5 6-6 6 6"/>', down: '<path d="m6 9.5 6 6 6-6"/>' };
 const icon = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${n === 'cyber' ? ANNEE : I[n]}</svg>`;
@@ -45,12 +47,13 @@ export async function create(ctx) {
     </section>
     <section class="cg-panel" id="cg-set" role="dialog" aria-label="Réglages" hidden>
       <header><h2>Réglages</h2><button type="button" class="cg-x" aria-label="Fermer">${icon('close')}</button></header>
-      <div data-need="qual"><h3>Qualité de l’image</h3>${seg('quality', 'Qualité de l’image', [['Fluide', 'low'], ['Détaillée', 'high'], ['Ultra', 'ultra']])}</div>
+      <div data-need="qual"><h3>Qualité de l’image</h3>${seg('quality', 'Qualité de l’image', [['Automatique', 'auto'], ...NIVEAUX.filter(p => !ctx.profil?.mobile || p === 'mini' || p === 'lite').map(p => [NOMS[p], p])])}<p class="cg-note" id="cg-qnote"></p></div>
       <div data-need="cars"><h3>Voitures</h3>${seg('cars', 'Densité des voitures', [['Aucune', 0], ['Peu', .35], ['Normal', 1]])}</div>
       <div data-need="folk"><h3>Habitants</h3>${seg('folk', 'Densité des habitants', [['Aucun', 0], ['Peu', .35], ['Normal', 1]])}</div>
       <div class="cg-checks">${check('sound', 'Son')}${check('bob', 'Balancement de la marche')}${check('invert', 'Inverser le sens du glissé')}</div>
       <button type="button" class="cg-line" id="cg-hide">Masquer l’interface pour une photo</button>
       <h3>Commandes</h3><dl class="cg-keys" id="cg-keys"></dl><p class="cg-src">${CREDITS}</p>
+      <a class="cg-line" id="cg-git" href="${GITHUB}" target="_blank" rel="noopener noreferrer">Voir le projet sur GitHub<small>Code, sources des données, signaler une erreur</small></a>
     </section>
   </div>
   <div class="cg-map" role="dialog" aria-modal="true" aria-label="Carte de Cintegabelle" hidden>
@@ -147,11 +150,11 @@ export async function create(ctx) {
 
   // ---------- reglages ----------
   const T = () => ctx.modules.traffic, W = () => ctx.modules.pedestrians, dens = { cars: store.get('cars', 1), folk: store.get('folk', 1) }, apply = (k, m) => { if (dens[k] !== 1) m()?.setDensity?.(dens[k]); }; apply('cars', T); apply('folk', W);
-  let sound = false;
-  const paintSet = () => { $('[data-need=qual]').hidden = ctx.lite; $('[data-need=cars]').hidden = !T()?.setDensity; $('[data-need=folk]').hidden = !W()?.setDensity; press('quality', ctx.quality); press('cars', dens.cars); press('folk', dens.folk); $('#cg-sound').closest('label').hidden = !T()?.setSound; $('#cg-sound').checked = sound; $('#cg-bob').checked = !!P?.bob; $('#cg-invert').checked = !!P?.invert; };
+  let sound = false; const E = ctx.profil; if (E.arret) setTimeout(() => toast(`La page s’était arrêtée, sans doute par manque de mémoire. Version ${NOMS[E.profil]} chargée.`, 7000), 1500);
+  const paintSet = () => { $('[data-need=cars]').hidden = !T()?.setDensity; $('[data-need=folk]').hidden = !W()?.setDensity; press('quality', E.auto ? 'auto' : E.profil); $('#cg-qnote').textContent = E.retenu ? `Version ${NOMS[E.profil]} : la page s’était arrêtée, sans doute par manque de mémoire. Choisissez une version pour réessayer.` : E.auto ? `Version ${NOMS[E.profil]}, choisie pour cet appareil.` : E.profil === 'mini' ? 'Pour les appareils qui manquent de mémoire : sans habitants, textures simplifiées.' : ''; $('#cg-qnote').hidden = !$('#cg-qnote').textContent; press('cars', dens.cars); press('folk', dens.folk); $('#cg-sound').closest('label').hidden = !T()?.setSound; $('#cg-sound').checked = sound; $('#cg-bob').checked = !!P?.bob; $('#cg-invert').checked = !!P?.invert; };
   onSeg('cars', v => { dens.cars = +v; store.set('cars', +v); T()?.setDensity?.(+v); paintSet(); }); onSeg('folk', v => { dens.folk = +v; store.set('folk', +v); W()?.setDensity?.(+v); paintSet(); });
   $('#cg-sound').addEventListener('change', e => { sound = e.target.checked; T()?.setSound?.(sound); }); $('#cg-bob').addEventListener('change', e => { if (P) P.bob = e.target.checked; }); $('#cg-invert').addEventListener('change', e => { if (P) P.invert = e.target.checked; });
-  onSeg('quality', v => { if (v === ctx.quality) return; const q = new URLSearchParams(location.search); q.set('quality', v); futur() ? q.set('annee', '2077') : q.delete('annee'); q.set('t', time.hours.toFixed(2)); q.set('day', time.day); if (P) { const p = P.position; q.set('pos', [p.x.toFixed(1), p.z.toFixed(1), ...(P.mode === 'fly' ? [(ctx.camera.position.y - ctx.surfaceHeight(p.x, p.z)).toFixed(1)] : [])].join(',')); q.set('yaw', (P.yaw * 180 / Math.PI).toFixed(1)); q.set('pitch', (P.pitch * 180 / Math.PI).toFixed(1)); } location.search = q; });
+  onSeg('quality', v => { if (v === (E.auto ? 'auto' : E.profil) && !E.retenu) return; ctx.recharger(v); });
 
   // ---------- touches affichees selon le clavier reel ----------
   const keysText = async () => {

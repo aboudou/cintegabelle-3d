@@ -21,7 +21,7 @@ export async function create(ctx) {
   const sun = new THREE.DirectionalLight(0xffffff, 1), far = new THREE.DirectionalLight(0xffffff, 0);
   sun.name = 'soleil'; far.name = 'ombre-lointaine';
   const cascade = (l, map, half, depth) => { l.castShadow = true; l.shadow.mapSize.set(map, map); l.userData = { map, half: 0, depth, base: half }; scene.add(l, l.target); };
-  if (low) cascade(sun, 2048, 75, 900);
+  if (low) cascade(sun, ctx.mini ? 1024 : 2048, 75, 900);
   else for (const [l, map] of [[sun, ctx.quality === 'ultra' ? 4096 : 3072], [far, ctx.quality === 'ultra' ? 3072 : 2048]]) {   // deux atlas de deux cascades chacun
     l.castShadow = true; scene.add(l, l.target); const s = l.shadow, cams = [0, 1].map(() => { const c = new THREE.OrthographicCamera(); c.matrixAutoUpdate = false; return c; }), fr = [new THREE.Frustum(), new THREE.Frustum()], vp = [new THREE.Vector4(0, 0, 1, 1), new THREE.Vector4(1, 0, 1, 1)], ext = new THREE.Vector2(2, 1);
     s.mapSize.set(map, map); s.camera = cams[0]; const U = l.userData = { map, cams, fr, sel: -1 }, at = i => U.sel < 0 ? i : U.sel;   // sel : seule cascade a redessiner (ciseaux : l'autre moitie de l'atlas est gardee)

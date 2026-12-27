@@ -4,12 +4,13 @@
 //  - le brouillard prend la couleur de l'horizon dans la direction regardee, avec une brume basse le matin ;
 //  - les lampadaires eclairent par une grille en texture : cout borne par pixel, tous actifs, pas de recompilation.
 import * as THREE from 'three';
+import { LITE } from '../core/lite.js';
 // Plan de skyG : 0 brouillard | 1 brume basse | 2-4 lampadaires | 5 mouille, temps, GI, reflets ecran | 6 vers le soleil, force des ombres de nuages
 // 7 origine et pas de la grille GI proche | 8-31 horizon | 32-40 harmoniques du ciel | 41 rebond du sol | 42-53 cascades (3 lignes chacune) | 54-57 leurs reglages
 // 58-61 projection precedente | 62 taille de l'image precedente, tan demi-champ | 63 biais de mip, image, couverture de brouillard, bruit
 export const NG = 64, HORIZON = 8, NAZ = 24, SH = 32, CASC = 42, CASP = 54, PREV = 58;
-/** grille d'eclairage indirect : GN cases de cote, GL couches ; atlas 4 GN x 2 GL GN (2 niveaux : fin autour du promeneur, large sur le bourg) */
-export const GN = 256, GL = 6, GI_STEP1 = 8, CLOUD_TILE = 6144;
+/** grille d'eclairage indirect : GN cases de cote, GL couches ; atlas 4 GN x 2 GL GN (qualite basse : seule la tuile d'ombre des nuages sert ; 2 niveaux : fin autour du promeneur, large sur le bourg) */
+export const GN = LITE ? 128 : 256, GL = 6, GI_STEP1 = 8, CLOUD_TILE = 6144;
 /** uniformes globaux partages PAR REFERENCE entre tous les materiaux integres */
 export const skyG = new Float32Array(NG * 4);
 // Texture 1x1 en attendant streetlights.js ; isTexture masque pour que three partage la reference au lieu de cloner

@@ -2,7 +2,7 @@ import { onRailway } from './ground_rail.js';
 // Vegetation : arbres reels releves par le LiDAR IGN (pipeline/vegetation.py), haies, bois lointains, herbes.
 // Niveaux : L0 (3 a 6 arbres, chaque rameau), L1, L2, puis imposteurs octaedriques. Transitions par taille des rameaux, sans tramage.
 import * as THREE from 'three';
-import { LITE } from '../core/lite.js';
+import { LITE, MINI } from '../core/lite.js';
 import { gpuTools, loadSheets, rng } from './vegetation_tex.js';
 import { SPECS, SHEETS, BARKS } from './vegetation_grow.js';
 import { U, leafMaterials, woodMaterials } from './vegetation_mat.js';
@@ -14,14 +14,14 @@ import { makeHedges, KINDS } from './vegetation_hedge.js';
 const inside = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if (P[i][1] > z !== P[j][1] > z && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 /** geometries fabriquees par des workers (repli : fil principal) */
 function grow(jobs) {
-  const n = LITE ? 2 : Math.min(6, Math.max(2, (navigator.hardwareConcurrency || 4) - 2)), out = new Array(jobs.length); let i = 0, left = jobs.length;
+  const n = MINI ? 1 : LITE ? 2 : Math.min(6, Math.max(2, (navigator.hardwareConcurrency || 4) - 2)), out = new Array(jobs.length); let i = 0, left = jobs.length;
   return new Promise((ok, ko) => { const slow = async () => { const m = await import('./vegetation_grow.js'); jobs.forEach((j, k) => { out[k] ||= j.hedge ? m.hedgeSegment(...j.hedge) : m.buildTree(m.SPECS[j.i], m.SEED(j.i)); }); ok(out); }; let dead = false;
     for (let w = 0; w < n; w++) { let k; try { k = new Worker(new URL('./vegetation_worker.js', import.meta.url), { type: 'module' }); } catch { return slow(); } const next = () => i < jobs.length ? k.postMessage({ ...jobs[i], id: i++ }) : k.terminate(); k.onerror = () => { k.terminate(); if (!dead) { dead = true; slow().catch(ko); } }; k.onmessage = ({ data }) => { out[data.id] = data.r; if (!--left) ok(out); next(); }; next(); } });
 }
 export async function create(ctx) {
   const { scene, camera, renderer, groundHeight, uniforms, quality } = ctx, low = quality === 'low', base = ctx.baseUrl + 'data/vegetation_', TEX = ctx.texUrl, lite = ctx.lite, json = u => fetch(u).then(r => r.json());
   const G = gpuTools(renderer), grown = grow([...SPECS.map((_, i) => ({ i })), ...KINDS.map(([s, , free], k) => ({ hedge: [40 + k, s, !!free] }))]), scales = json(ctx.baseUrl + 'tex/vegetation_planches.json').catch(() => null);
-  const sheets = scales.then(sc => loadSheets(G, TEX, SHEETS.map(s => s.name), lite ? 512 : 2048, lite ? 512 : 2048, { half: low && !lite, saut: lite ? 2 : low ? 1 : 0, scales: sc, aniso: 2 })), barks = loadSheets(G, TEX, BARKS.map(b => 'ecorce_' + b), lite ? 256 : 1024, lite ? 512 : 2048, { half: low && !lite, wrap: 'REPEAT', aniso: 8 });
+  const sheets = scales.then(sc => loadSheets(G, TEX, SHEETS.map(s => s.name), lite ? 512 : 2048, lite ? 512 : 2048, { half: low && !lite || MINI, saut: MINI ? 3 : lite ? 2 : low ? 1 : 0, scales: sc, aniso: 2 })), barks = loadSheets(G, TEX, BARKS.map(b => 'ecorce_' + b), lite ? 256 : 1024, lite ? 512 : 2048, { half: low && !lite || MINI, wrap: 'REPEAT', aniso: 8 });
   const [meta, bin, hedges0, custom] = await Promise.all([json(base + 'meta.json'), fetch(base + 'trees.bin').then(r => r.arrayBuffer()), json(base + 'hedges.json'), json(base + 'custom.json').catch(() => ({ gardens: [] }))]);
   // --- jardins releves a la main : ils remplacent les arbres et haies automatiques de leur parcelle
   const gardens = custom.gardens || [], cleared = (x, z) => gardens.some(g => g.clear && inside(g.clear, x, z)), lawns = gardens.flatMap(g => g.lawn || []).map(p => ({ p, a: Math.min(...p.map(q => q[0])), b: Math.max(...p.map(q => q[0])), c: Math.min(...p.map(q => q[1])), d: Math.max(...p.map(q => q[1])) })), lawn = (x, z) => lawns.some(l => x > l.a && x < l.b && z > l.c && z < l.d && inside(l.p, x, z));
@@ -66,7 +66,7 @@ export async function create(ctx) {
 
   // --- imposteurs (tous les arbres, 1 appel)
   const [sh, bk] = await Promise.all([sheets, barks]); U.uLeafA.value = sh.A; U.uLeafB.value = sh.B; U.uBarkA.value = bk.A; U.uBarkB.value = bk.B; U.uGamma.value = G.bc ? 0 : 1;
-  const baker = makeBaker(renderer, G, geo.map(g => g[1]), ext, lite ? 72 : 160), every = SPECS.map((_, i) => i); let season = null;
+  const baker = makeBaker(renderer, G, geo.map(g => g[1]), ext, MINI ? 40 : lite ? 72 : 160), every = SPECS.map((_, i) => i); let season = null;
   const setSeason = () => { const d = ctx.time.day; if (season === d) return; const first = season === null, E = THREE.MathUtils.smoothstep, a = d > 180 ? E(d, 268, 312) : d < 80 ? 1 : 0, w = d > 180 ? 1 - E(d, 292, 338) : E(d, 78, 108), spring = E(d, 85, 105) * (1 - E(d, 125, 150)), o = U.uSeason.value; season = d;
     const same = !first && Math.abs(o.x - a) < .02 && Math.abs(o.y - w) < .02 && Math.abs(o.z - spring) < .05; o.set(a, w, spring); if (!same) baker.bake(first ? every : every.filter(v => !evergreen(v))); };
   setSeason();
