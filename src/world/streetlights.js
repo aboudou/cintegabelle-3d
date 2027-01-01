@@ -7,6 +7,8 @@ const hash = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.54
 
 /** Mats fixes releves sur place : { x, z, cap (degres, 0 = nord : direction de la crosse), h }. Poses avant les autres : aucune lampe inventee a moins d'une portee. */
 const FIXES = [{ x: 132.0, z: -791.75, cap: 222, h: 4 }, { x: 156.1, z: -777.55, cap: 60, h: 4 }];
+/** Troncons sans eclairage public (identifiants BD TOPO) : chemin de Dabiou, de l'immeuble de la residence a l'entree du lotissement. */
+const SANS = new Set(['TRONROUT0000000073585375']);
 export async function create(ctx) {
   const { data, collision, scene, uniforms, time } = ctx, at = collision.buildingAt, H = data.meta.coreHalf - 8;
   // --- rues, indexees par cases de 20 m
@@ -54,11 +56,12 @@ export async function create(ctx) {
   // les rues les plus importantes d'abord, pour qu'elles gardent un rythme regulier
   for (const r of [...roads].sort((a, b) => a.importance - b.importance || (a.name || '~').localeCompare(b.name || '~'))) {
     if (!r.urban || r.private || r.bridge || !/chauss|Rond|Escalier/.test(r.nature)) continue;
-    const w = wOf(r) / 2, major = w >= 2.4 || r.importance <= 4; let s = hash(r.pts[0][0] | 0, 3) > .5 ? 1 : -1, acc = 0;
+    const w = wOf(r) / 2, major = w >= 2.4 || r.importance <= 4, n0 = lamps.length; let s = hash(r.pts[0][0] | 0, 3) > .5 ? 1 : -1, acc = 0;
     for (let i = 1; i < r.pts.length; i++) { const p = r.pts[i - 1], q = r.pts[i], L = Math.hypot(q[0] - p[0], q[2] - p[2]); if (L < .01) continue; const tx = (q[0] - p[0]) / L, tz = (q[2] - p[2]) / L;
       for (let d = 1.5 - acc % 1.5; d < L; d += 1.5) { const x = p[0] + tx * d, z = p[2] + tz * d; if (Math.abs(x) > H || Math.abs(z) > H) continue; const gap = centre(x, z) ? 22 : major ? 29 : 27; const late = w < 2.4 ? 3 : 0;   // rues etroites : on attend une facade avant de se rabattre sur un mat
         if (tryAt(x, z, tx, tz, w, s, major, gap, 'mur') || tryAt(x, z, tx, tz, w, -s, major, gap + 1.5, 'mur')) continue;
         if (near(x, z, gap + late)) continue; const c = cote(x, z, tx, tz, w, s); tryAt(x, z, tx, tz, w, c, major, gap + late, 'mat') || tryAt(x, z, tx, tz, w, -c, major, gap + late + 2.5, 'mat'); } acc += L; }
+    if (SANS.has(r.id)) lamps.length = n0;   // retirees apres coup : leur place reste prise dans « cells », les rues voisines gardent leurs lampes
   }
   // Pont sur l'Ariege : sept candelabres sur le mur qui separe la chaussee de la passerelle (vue aerienne)
   if (ctx.mainBridge) for (const t of [20, 39.6, 60.6, 80.6, 100.7, 120.9, 140.9]) { const q = ctx.mainBridge.at(t, 4.36), g = q.y + 1; put({ x: q.x, y: g + 4.1, z: q.z, ax: q.x, az: q.z, yaw: 0, type: 2, ground: g }); }
