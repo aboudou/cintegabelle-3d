@@ -80,6 +80,7 @@ export function buildWalls(B, c, ctx, S) {
     // segments libres
     const seg = []; if (len > 1.5) for (const q of cv) { if (q[2] < 1.6) continue; const l = seg[seg.length - 1]; if (l && Math.abs(l[1] - q[0]) < .05) l[1] = q[1]; else seg.push([q[0], q[1]]); }
     if (c.blind?.some(k => Math.abs((w[3] - w[1]) * Math.sin(k * Math.PI / 180) + (w[2] - w[0]) * Math.cos(k * Math.PI / 180)) > .92 * Math.hypot(w[2] - w[0], w[3] - w[1]))) seg.length = 0;   // facade aveugle (fiche « simple »)
+    const vues = c.baies?.find(q => F.nx * Math.sin(q.cap * Math.PI / 180) - F.nz * Math.cos(q.cap * Math.PI / 180) > .92); if (vues) seg.length = 0;   // fenetres connues sur place (fiche « simple ») : rien d'autre sur ce mur
     let shopDone = false; const shop = c.tag?.shop && main ? c.tag : c.moreAt?.[wi] || null, dep = old ? .24 : .17;
     const window_ = (cx, y0, ow, oh, o = {}) => put(cx, y0, ow, oh, o.arc ?? c.arc, ct => {
       const s = hash(c.i * 7 + wi, Math.round(cx * 50 + y0 * 977)), tr = o.trim === undefined ? c.trim : o.trim, arc = o.arc ?? c.arc, sill = [tr && tr.l === L.LISSE ? L.LISSE : L.PIERRE, tr && tr.l !== L.BRICK ? tr.c : STONE], gl = o.glass ?? (old && s < .8 ? L.VITRE : L.VITRE_MOD), sh0 = B.items ? .05 : .075; B.mat(tr ? tr.l : layer, tr ? tr.c : col); F.reveal(ct, dep);
@@ -91,6 +92,9 @@ export function buildWalls(B, c, ctx, S) {
       if (o.sill !== false) { B.mat(...sill); F.box(cx - ow / 2 - .1, y0 - .07, cx + ow / 2 + .1, y0, -.05, .07); }
       if (!closed && !c.roller && !o.noshut && kind !== 'indus') { const sw = ow / 2, e = c.ecart || 0, dy = arc ? arc * .4 : 0; for (const sg of [-1, 1]) { const u0 = sg < 0 ? cx - ow / 2 - sw - e : cx + ow / 2 + e; if (u0 < .03 || u0 + sw > len - .03 || y0 + oh - dy > W.top(u0, u0 + sw) - .08) continue; item(B, F, 'shut', cx, { u0, w: sw, y0: y0 + .01, h: oh - dy - .01, kind: c.shutL, col: c.shut, s, d: .05, side: sg }); B.mat(c.shutL, c.shut); F.box(u0, y0 + .01, u0 + sw, y0 + oh - dy, .02, sh0, 'f', 1); B.mat(L.LISSE, c.shut); F.box(u0, y0 + .01, u0 + sw, y0 + oh - dy, .02, sh0, 'tbs'); } }
     });
+    for (const o of vues?.liste || []) { const bat = o.volets && hex(parseInt(o.volets.slice(1), 16)), v = { roller: false, ...(bat && { shut: bat, shutL: L.PERSIENNE }) };
+      if (!window_(o.x, gr(F, o.x) + o.y, o.l, o.h, { arc: 0, noshut: !bat, trim: o.encadrement === 'brique' ? { l: L.BRICK, c: BRK, w: .2, rot: true } : null, glass: old || bat ? L.VITRE : L.VITRE_MOD })) { console.warn('[buildings] baie hors du mur', b.id, o.x); continue; }
+      const f = items.pop(); items.push(() => { const s = Object.fromEntries(Object.keys(v).map(k => [k, c[k]])); Object.assign(c, v); f(); Object.assign(c, s); }); }
     const door_ = (cx, ow, oh, o = {}) => { const y0 = ground(cx - ow / 2, cx + ow / 2) + .1; return put(cx, y0, ow, oh, o.arc ?? c.arc, ct => {
       if (c.grille && main && o.layer === undefined) return grille(B, F, ct, cx, y0, ow, oh, layer, col, c.grille);
       const tr = o.trim === undefined ? c.trim : o.trim, arc = o.arc ?? c.arc, dl = o.layer ?? L.PORTE, dcol = o.col || c.door; B.mat(tr ? tr.l : layer, tr ? tr.c : col); F.reveal(ct, dep); const imp = o.layer === undefined && oh > 2.35 ? .42 + arc : 0, yt = y0 + oh - imp;

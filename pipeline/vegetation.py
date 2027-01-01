@@ -176,6 +176,13 @@ for x, z in osmT:
         q = place(x, z, 5, 2, True)
         if q: trees.append([*q, max(3.6, min(9, localmax(x, z, 1)[0])) , 1.9, ERA if rng.random() < .6 else PLA]); add += 1
 print('ajouts OSM', add)
+# ---- du pont au rond-point de la gare, tous les arbres de bordure sont des platanes (connu sur place)
+GARE = [((p[0], p[2]), (q[0], q[2])) for r in roads if r['num'] == 'D25' and not r['bridge'] and (r['name'] in ('Avenue de la Gare', 'Avenue du Marechal Clausel') or not r['name'] and [-911.3, 662.0] in ([p[0], p[2]] for p in (r['pts'][0], r['pts'][-1]))) for p, q in zip(r['pts'], r['pts'][1:])]
+GA, GB = np.array([s[0] for s in GARE], float), np.array([s[1] for s in GARE], float); GV = GB-GA
+for t in trees:
+    if t[2] < 5: continue
+    w = np.clip(((np.array(t[:2])-GA)*GV).sum(1)/np.maximum((GV**2).sum(1), 1e-9), 0, 1); d = np.hypot(*(np.array(t[:2])-GA-GV*w[:, None]).T).min()
+    if d <= (12 if t[2] >= 15 else 10): t[4] = PLA
 near = trees
 
 # ---- bois lointains (BD TOPO, hors zone LiDAR)

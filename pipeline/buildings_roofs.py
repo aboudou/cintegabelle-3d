@@ -21,6 +21,8 @@ ORTHO = np.zeros((8192, 8192, 3), np.uint8)
 for r in range(4):
     for c in range(4): ORTHO[r*2048:r*2048+2048, c*2048:c*2048+2048] = np.asarray(Image.open(f'{RAW}/ortho_{r}_{c}.jpg').convert('RGB').resize((2048, 2048)))
 CH = (-11.5, -69.5)                                    # axe du clocher
+TOIT = {e['id']: e['plans'] for e in json.load(open(f'{HERE}/corrections/buildings_fix.json')).get('toit', [])}
+TEINTE = {e['id']: [int(e['teinte'][i:i+2], 16) for i in (0, 2, 4)] for e in json.load(open(f'{HERE}/corrections/buildings_fix.json')).get('toit', []) if 'teinte' in e}
 CHURCH = 'BATIMENT0000000348056761'; TOWER = 'BATIMENT0000000348056760'
 def clean(p):
     p = make_valid(p) if not p.is_valid else p
@@ -157,6 +159,7 @@ def split(leaf, full, dirs, X, z, depth, cuts):
 
 def fit_building(k):
     b, fp = B[k], FP[k]; dirs = dirs_of(fp); gm = b['gmin']
+    if b['id'] in TOIT: return k, [([], TOIT[b['id']], 'deux pans' if len(TOIT[b['id']]) > 1 else 'pan', .05)], [], 0, dirs      # plans donnes par les corrections (arbre pris pour un toit)
     got = points(fp); gx, gz, zz = got if len(got) == 3 else (np.zeros((0, 0)),)*3
     for ins in (.7, .45, .2, 0):
         m = contains_xy(fp.buffer(-ins), gx.ravel(), gz.ravel()) if gx.size else np.zeros(0, bool)
@@ -282,6 +285,7 @@ def assemble(k):
         U, V = np.meshgrid(np.arange(max(0, u0), min(8191, u1)+1, 1+(u1-u0)//40), np.arange(max(0, v0), min(8191, v1)+1, 1+(v1-v0)//40)); px = ORTHO[V.ravel(), U.ravel()][contains_xy(q, (U.ravel()+.5)/K-HALF, (V.ravel()+.5)/K-HALF)].astype(float)
         if len(px) >= 4: lum = px.sum(1); px = px[lum >= np.percentile(lum, 45)]; col = np.median(px, 0)
         else: col = np.array([165, 115, 95.])
+        col = TEINTE.get(b['id'], col)
         out.append([[round(float(v), 2) for q in ring for v in q], *[round(float(v), 4) for v in p[:2]], round(float(p[2]), 3), '%02x%02x%02x' % tuple(int(v) for v in col), ty, l])
     # murs
     Rin = regions(fp, leaves); W = []

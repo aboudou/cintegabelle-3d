@@ -3,6 +3,7 @@ import json, os
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '..')
 mns = np.load(f'{HERE}/raw/mns_core.npy'); B = json.load(open(f'{ROOT}/public/data/buildings.json')); s = 2; H = (mns.shape[0]-1)//4; out = []
+TOIT = {e['id']: e['plans'] for e in json.load(open(f'{HERE}/corrections/buildings_fix.json')).get('toit', [])}   # toits caches par un arbre : voir buildings_roofs.py
 def inside(r, x, z):
     c = np.zeros(x.shape, bool); j = len(r)-1
     for i in range(len(r)):
@@ -10,6 +11,7 @@ def inside(r, x, z):
         j = i
     return c
 for q in B:
+    if q['id'] in TOIT: out.append(round(max(min(a*x+b*z+c for a, b, c in TOIT[q['id']]) for i, (x0, z0) in enumerate(q['ring']) for x1, z1 in [q['ring'][i-1]] for t in np.linspace(0, 1, 101) for x, z in [(x0+(x1-x0)*t, z0+(z1-z0)*t)]), 1)); continue
     a = np.array(q['ring']); lo = np.maximum(((a.min(0)+H)*s).astype(int), 0); hi = np.minimum(((a.max(0)+H)*s).astype(int)+2, mns.shape[0]-1)
     c, l = np.arange(lo[0], hi[0]+1), np.arange(lo[1], hi[1]+1); X, Z = np.meshgrid(c/s-H, l/s-H); v = mns[np.ix_(l, c)][inside(q['ring'], X, Z)]
     out.append(round(max(float(v.max())-190 if v.size else 0, q['gmax']+(q['h'] or 3)), 1))

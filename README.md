@@ -55,11 +55,11 @@ La forme du village est mesurée. Son apparence, vue de la rue, est en grande pa
 | Élément | D'où il vient | Fiabilité |
 |---|---|---|
 | Relief | Laser aéroporté (LiDAR HD) | Bonne |
-| Bâtiments (1 469) | BD TOPO, recalée sur le cadastre et la vue aérienne à 5 cm | Bonne au centre, correcte ailleurs |
+| Bâtiments (1 468) | BD TOPO, recalée sur le cadastre et la vue aérienne à 5 cm | Bonne au centre, correcte ailleurs |
 | Toits | Forme ajustée au laser, écart médian d'environ 5 cm | Bonne, sauf 175 bâtiments dont une partie du toit est standard |
 | Rues, trottoirs, places | Relevés sur la vue aérienne à 5 cm | La moitié des bords à moins de 15-20 cm, la plupart à moins de 50 cm |
 | Murs, clôtures, haies | Laser et vue aérienne, tracés à la main au centre, semi-automatiques ailleurs | Environ 4 tracés sur 5 sont justes hors du centre ; grillages et murets bas souvent absents |
-| Arbres (≈ 14 000) | Position et taille mesurées au laser | Bonne ; **l'espèce est supposée** |
+| Arbres (≈ 14 000) | Position et taille mesurées au laser | Bonne ; **l'espèce est supposée**, sauf les platanes de l'avenue de la Gare |
 | Matériau des murs | BD TOPO, connu pour environ la moitié des bâtiments | Partielle |
 | **Façades** : teintes, portes, fenêtres, volets | **Générées** | **Imaginées**, sauf l'exception ci-dessous |
 | Intérieurs, vitrines | Générés | Imaginés |

@@ -2624,5 +2624,6 @@
   }
  },
  "BATIMENT0000000348056277": {"simple": {"mur": "BRICK_OLD", "grille": "#34553f"}},
- "BATIMENT0000000348056618": {"simple": {"mur": "ENDUIT", "teinte": "#d6cbb2", "aveugles": [315]}}
+ "BATIMENT0000000348056618": {"simple": {"mur": "ENDUIT", "teinte": "#d6cbb2", "aveugles": [315]}},
+ "BATIMENT0000000348057187": {"simple": {"mur": "GRATTE", "teinte": "#e3cfae", "baies": [{"cap": 329, "liste": [{"x": 11.6, "y": 1.0, "l": 0.98, "h": 1.5, "volets": "#6a2c30", "encadrement": "brique"}, {"x": 12.0, "y": 3.6, "l": 0.7, "h": 0.8}]}]}}
 }
