@@ -4,12 +4,13 @@ import { makeCollision } from './collision.js';
 import { makeTime } from './time.js';
 import { LITE, MINI, verser } from './lite.js';
 import { ETAT, choisir, descendre, veiller } from './profil.js';
+import { preparer } from '../world/place_pic.js';
 import { customCollision } from '../world/buildings_custom.js';
 const Q = new URLSearchParams(location.search), boot = document.getElementById('boot');
 const DATA = import.meta.env.BASE_URL + 'data/';
 const js = n => fetch(DATA + n + '.json').then(r => r.json()), bin = n => fetch(DATA + n + '.bin').then(r => r.arrayBuffer()).then(b => new Uint16Array(b));
 // Ordre de creation. ?only=ground,sky pour n'en charger que certains ; ?skip=traffic pour en exclure.
-const MODULES = { sky: '../world/sky.js', ground: '../world/ground.js', buildings: '../world/buildings.js', windmill: '../world/windmill.js', walls: '../world/walls.js', vegetation: '../world/vegetation.js', furniture: '../world/furniture.js', streetlights: '../world/streetlights.js', traffic: '../life/traffic.js', pedestrians: '../life/pedestrians.js', train: '../life/train.js', cyber: '../cyber/cyber.js', player: '../player/player.js', ui: '../ui/ui.js' };
+const MODULES = { sky: '../world/sky.js', ground: '../world/ground.js', buildings: '../world/buildings.js', windmill: '../world/windmill.js', walls: '../world/walls.js', pic: '../world/place_pic.js', vegetation: '../world/vegetation.js', furniture: '../world/furniture.js', streetlights: '../world/streetlights.js', traffic: '../life/traffic.js', pedestrians: '../life/pedestrians.js', train: '../life/train.js', cyber: '../cyber/cyber.js', player: '../player/player.js', ui: '../ui/ui.js' };
 const files = import.meta.glob(['../world/*.js', '../cyber/cyber.js', '../life/*.js', '../player/*.js', '../ui/*.js']);
 const veille = veiller();
 /** recharge la page au meme endroit et a la meme heure (qualite : version demandee, 'auto', ou null pour laisser decider) */
@@ -33,6 +34,7 @@ async function main() {
   const ctx = { THREE, scene, camera, renderer, data, uniforms, params: Q, baseUrl: import.meta.env.BASE_URL, modules: {}, events: new EventTarget(),
     quality: LITE ? 'low' : ETAT.profil, lite: LITE, mini: MINI, profil: ETAT, recharger: q => recharger(ctx, q), texUrl: import.meta.env.BASE_URL + (LITE ? 'tex/m/' : 'tex/'),   // versions legeres : voir profil.js et lite.js
      ...makeHeight(data.meta, tc, tf, data.roads), collision: makeCollision([...data.buildings, ...customCollision(data.custom)]), time: makeTime(data.meta, uniforms), render: null };
+  preparer(ctx);   // place Jacques Pic : deux niveaux de part et d'autre des murs, avant toute lecture d'altitude
   if (Q.has('t')) ctx.time.setHours(+Q.get('t')); if (Q.has('day')) ctx.time.setDay(+Q.get('day'));
   // Depart : bas de la rue Auguste Berger, face au clocher. ?pos=x,z[,hauteur sol] &yaw=deg (0=nord,90=est) &pitch=deg
   const p = (Q.get('pos') || '-103,-20.5').split(',').map(Number), yaw = +(Q.get('yaw') || 65) * Math.PI / 180, pitch = +(Q.get('pitch') || 0) * Math.PI / 180;
@@ -43,7 +45,7 @@ async function main() {
   for (const [n, f] of Object.entries(MODULES)) {
     if ((only && !only.includes(n)) || skip.includes(n) || !files[f] || (MINI && n === 'pedestrians' && !only)) continue;   // Économe : pas d'habitants (30 Mo de carte graphique, 14 a charger)
     if (ctx.perdu) return;
-    boot.firstElementChild.textContent = 'Chargement : ' + ({ sky: 'ciel', ground: 'sol et rivière', buildings: 'bâtiments', windmill: 'moulin', walls: 'murs et clôtures', vegetation: 'végétation', furniture: 'mobilier urbain', streetlights: 'éclairage public', traffic: 'circulation', pedestrians: 'habitants', train: 'gare', cyber: 'année 2077', player: 'commandes', ui: 'interface' })[n] + '…';
+    boot.firstElementChild.textContent = 'Chargement : ' + ({ sky: 'ciel', ground: 'sol et rivière', buildings: 'bâtiments', windmill: 'moulin', walls: 'murs et clôtures', pic: 'place Jacques Pic', vegetation: 'végétation', furniture: 'mobilier urbain', streetlights: 'éclairage public', traffic: 'circulation', pedestrians: 'habitants', train: 'gare', cyber: 'année 2077', player: 'commandes', ui: 'interface' })[n] + '…';
     try { const t0 = performance.now(); ctx.modules[n] = await (await files[f]()).create(ctx); if (LITE) { verser(renderer, scene); await new Promise(r => setTimeout(r, 0)); } console.info(`[${n}] pret en ${Math.round(performance.now() - t0)} ms`); }
     catch (e) { console.error(`[${n}]`, e); if (e instanceof RangeError && /alloc|memory|length/i.test(e.message)) return manque(ctx); }
   }

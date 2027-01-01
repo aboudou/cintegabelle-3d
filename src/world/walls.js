@@ -75,7 +75,7 @@ export async function create(ctx) {
 
   // --- remblais : la grille du terrain (2 m) fait un talus la ou il y a une paroi ; derriere le mur, le sol haut est prolonge a plat, matiere du terrain
   const ground = ctx.modules.ground?.group?.children, half = ctx.data.meta.coreHalf, tiles = new Map();
-  for (const { m } of lines) if (m.r) {
+  for (const { m } of lines) if (m.r && !ctx.pic?.remplace.has(m.id)) {
     const S = []; for (let i = 0; i < m.r.length; i += 6) { const [x, z, nx, nz, y, dm] = m.r.slice(i, i + 6); let d = .3; while (d < dm && G(x + nx * d, z + nz * d) < y - .02) d += .15; d = d > .3 ? Math.min(d, dm) : 0; const g = G(x + nx * d, z + nz * d); S.push({ x, z, nx, nz, d, y, o: d ? Math.max(y, Math.min(g, y + .3)) : y, f: d && dm > 4.5 && g < y - .06 ? .9 : 0 }); }
     if (!S.some(s => s.d)) continue;
     const key = Math.min(3, (S[0].z + half) / (half / 2) | 0) + '_' + Math.min(3, (S[0].x + half) / (half / 2) | 0), t = tiles.get(key) || tiles.set(key, { p: [], i: [] }).get(key), at = t.p.length / 3;

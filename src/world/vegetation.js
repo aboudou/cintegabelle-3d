@@ -47,7 +47,7 @@ export async function create(ctx) {
   /** point libre le plus proche, a max metres au plus, sinon null */
   const ecarte = (x, z, tr, max) => { for (let d = .25; d <= max; d += .25) for (let q = 0; q < 16; q++) { const u = x + Math.cos(q * Math.PI / 8) * d, w = z + Math.sin(q * Math.PI / 8) * d; if (auSec(u, w, tr) && !ctx.collision.buildingAt(u, w)) return [u, w]; } return null; };
   const tronc = (v, h) => SPECS[v].stems || SPECS[v].cone && SPECS[v].cone !== 'cypres' ? .3 : Math.max(.08, SPECS[v].tr * h / SPECS[v].H);
-  if (surf) for (const p of plants) if (!p.soft && !auSec(p.x, p.z, .12)) { const q = ecarte(p.x, p.z, .12, 1); if (q) [p.x, p.z] = q; }   // releves a la main : 1 m au plus, les arbres des places goudronnees restent ou la photo les montre
+  if (surf) for (const p of plants) if (!p.soft && !auSec(p.x, p.z, .12)) { const q = ecarte(p.x, p.z, .12, 1); if (q && Math.abs(groundHeight(...q) - groundHeight(p.x, p.z)) < .4) [p.x, p.z] = q; }   // releves a la main : 1 m au plus, les arbres des places goudronnees restent ou la photo les montre
   const swaps = gardens.flatMap(g => g.respecies || []).map(s => { let b = -1, d = 36; for (let i = 0; i < meta.nNear; i++) { const e = (dv.getInt16(i * 10, true) / 10 - s.x) ** 2 + (dv.getInt16(i * 10 + 2, true) / 10 - s.z) ** 2; if (e < d) { d = e; b = i; } } return [b, KIND[s.k]]; }), swap = new Map(swaps);
   for (let i = 0; i < nb; i++) {
     const o = i * 10; let x = dv.getInt16(o, true) / 10, z = dv.getInt16(o + 2, true) / 10; const h = dv.getUint8(o + 4) / 5, r = dv.getUint8(o + 5) / 20, sp = dv.getUint8(o + 6), k = R(), v = swap.get(i) ?? pick(sp, h, k);

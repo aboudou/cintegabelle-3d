@@ -75,6 +75,7 @@ La forme du village est mesurée. Son apparence, vue de la rue, est en grande pa
 - **Les sources n'ont pas le même âge :** vue aérienne à 5 cm de début 2022 au plus tard, laser de mai 2022, photo aérienne à 20 cm de juin 2025. Une construction, une démolition ou un arbre abattu depuis peuvent manquer.
 - **Les arbres et les ombres cachent le sol.** Certains bords de rue sont déduits, surtout sous les platanes de l'avenue du Lauragais et de l'avenue de la Gare.
 - **Le laser confond parfois** le bord d'un toit avec un arbre, ou la cime d'un arbre avec un pont. Les cas repérés sont corrigés, il peut en rester.
+- **Place Jacques Pic :** le tracé des escaliers et de la terrasse vient de la vue aérienne et du laser. Le bas de l'escalier nord, caché par un platane, est déduit ; la hauteur du muret est supposée. Les matières de la mairie et des murets viennent d’une connaissance des lieux, sans relevé ; leurs teintes sont approchées.
 - **Les petits escaliers** n'ont pas toujours le bon nombre de marches : il est calculé d'après la pente.
 - **La zone détaillée** couvre 2 km × 2 km autour du bourg. Au-delà, le paysage est simplifié. Les hameaux n'y figurent pas.
 
@@ -126,6 +127,7 @@ Véhicules : `sh pipeline/vehicles/all.sh` puis `node pipeline/vehicles/train.mj
 <details><summary>Contrôles automatiques</summary>
 
 - `node src/world/buildings_check.js` : portes, fenêtres et toits bien placés.
+- `node src/world/place_pic_check.mjs` : place Jacques Pic, sol plat et escaliers praticables à pied.
 - `node src/life/check.mjs [heure] [graine] [minutes]` : circulation et piétons sans collision.
 - `python pipeline/walls_check.py 900` : aucune rue bloquée par un mur.
 - `node tools/perf.mjs <port>` : temps de calcul par image.

@@ -14,6 +14,10 @@ const W3 = [255, 255, 255], BRK = [255, 250, 244], STONE = hex(0xd9cdb4), WHITE 
 /** graine d'un batiment : ne depend que du cleabs, jamais de l'ordre des donnees */
 export const SALT = 1642;
 export const seedOf = (id, salt = SALT) => { let h = 2166136261 ^ salt; for (let k = 0; k < id.length; k++) h = Math.imul(h ^ id.charCodeAt(k), 16777619); h ^= h >>> 15; return (h >>> 0) & 0xffff; };
+/** facades connues sur place, a la place du tirage. Mairie : enduit rouge sombre, tours de baies en brique (volets ecartes d'autant), cordon de trois assises entre les deux niveaux */
+const VU = { BATIMENT0000000348056471: { wall: L.ENDUIT, col: hex(0x7b3d36), tour: { l: L.BRICK, c: [236, 206, 192], w: .2, rot: true }, ecart: .2, cordon: 3 } };
+/** hauteur d'une assise de la couche brique : 28 par motif */
+const ASSISE = 1 / M / 28;
 /** description deterministe d'un batiment */
 export function describe(b, g, i, tag, salt) {
   i = seedOf(b.id, salt);
@@ -30,10 +34,11 @@ export function describe(b, g, i, tag, salt) {
     if (W.includes('4')) c.wall = q < .27 ? (h(4) < .5 ? L.BRICK : L.BRICK_OLD) : q < .40 ? L.GALET : L.ENDUIT_OLD; else if (W.includes('1') || W.includes('2')) c.wall = q < .4 ? L.MOELLON : q < .65 ? L.GALET : L.ENDUIT_OLD; else c.wall = q < .22 ? (h(4) < .5 ? L.BRICK : L.BRICK_OLD) : q < .33 ? L.GALET : q < .4 ? L.MOELLON : L.ENDUIT_OLD;
     if (c.wall === L.ENDUIT_OLD && h(5) < .5) c.wall = L.ENDUIT; c.col = c.wall === L.ENDUIT || c.wall === L.ENDUIT_OLD ? pick(OLD, h(2)) : [255, 246 + h(2) * 9, 236 + h(6) * 18];
     c.wall2 = h(7) < .5 ? c.wall : h(7) < .68 ? L.GALET : h(7) < .92 ? L.ENDUIT_OLD : L.BRICK_OLD; }
+  if (VU[b.id]) { Object.assign(c, VU[b.id]); c.wall2 = c.wall; }
   c.col2 = c.wall2 === c.wall ? c.col : c.wall2 === L.ENDUIT_OLD ? pick(OLD, h(8)) : W3; const masonry = c.wall <= L.MOELLON;
   // encadrements : brique, pierre ou bandeau peint
   const e = h(9); c.trim = !old ? (h(9) < .35 ? { l: L.LISSE, c: WHITE, w: .12 } : null) : masonry ? (c.wall === L.GALET || c.wall === L.MOELLON || e < .55 ? { l: L.BRICK, c: BRK, w: .24, rot: true } : { l: L.PIERRE, c: STONE, w: .17 }) : e < .42 ? { l: L.BRICK, c: BRK, w: .2, rot: true } : e < .8 ? { l: e < .6 ? L.PIERRE : L.LISSE, c: e < .6 ? STONE : WHITE, w: .15 } : null;
-  if (kind === 'light' || kind === 'indus') c.trim = null;
+  if (kind === 'light' || kind === 'indus') c.trim = null; if (c.tour) c.trim = c.tour;
   c.arc = old && h(10) < .5 ? .13 : 0; c.shut = pick(old ? SHUT : SHUTN, h(11)); c.shutL = old ? (h(12) < .62 ? L.VOLET : L.PERSIENNE) : h(12) < .5 ? L.VOLET : L.PERSIENNE; c.roller = !old && h(13) < .45; c.frame = old ? pick([hex(0xe9e6dd), hex(0xe9e6dd), hex(0xcfd2cf), hex(0x7a5a40), hex(0x8d98a0)], h(14)) : pick([hex(0xf2f1ee), hex(0xf2f1ee), hex(0x7c5538), hex(0x565c62)], h(14)); c.door = pick(WOODS, h(15));
   // sol de reference et facade principale
   let best = -1; g.w.forEach((w, k) => { const len = Math.hypot(w[2] - w[0], w[3] - w[1]); let free = 0; for (let q = 0; q < w[5].length; q += 4) if (w[5][q + 2] > 1.6) free += w[5][q + 1] - w[5][q]; const s = (w[6] < 30 ? 3 + (30 - w[6]) * .25 : 1) * Math.min(free, 12) * (len > 2 ? 1 : .2); const nr = tag?.near && !tag.face && len > 2.8 && free > 2.5 && w[6] < 25 ? 200 - Math.hypot((w[0] + w[2]) / 2 - tag.near[0], (w[1] + w[3]) / 2 - tag.near[1]) : 0, fc = tag?.face, dot = fc ? ((w[3] - w[1]) * fc[0] - (w[2] - w[0]) * fc[1]) / (len || 1) : 0, sc = fc ? (dot > .7 ? 100 + len : 0) : nr || s; if (sc > best) { best = sc; c.main = k; } });
@@ -78,7 +83,7 @@ export function buildWalls(B, c, ctx, S) {
       item(B, F, 'win', cx, { cx, y0, w: ow, h: oh, arc, dep, col: c.frame, s, old, closed: closed && !c.roller, glass: gl, sill: o.sill !== false ? sill : null, key: tr && arc && tr.l !== L.BRICK ? [tr.l, tr.c] : null, guard: old && !o.noshut && oh > 1.3 && y0 > gA + 2.6 && h(33) < .16 });
       if (closed && !c.roller) for (const g of [-1, 1]) item(B, F, 'shut', cx, { u0: g < 0 ? cx - ow / 2 : cx, w: ow / 2 - .004, y0, h: oh - arc, kind: c.shutL, col: c.shut, s, d: -.058, side: -g });
       if (o.sill !== false) { B.mat(...sill); F.box(cx - ow / 2 - .1, y0 - .07, cx + ow / 2 + .1, y0, -.05, .07); }
-      if (!closed && !c.roller && !o.noshut && kind !== 'indus') { const sw = ow / 2, e = tr ? .0 : 0, dy = arc ? arc * .4 : 0; for (const sg of [-1, 1]) { const u0 = sg < 0 ? cx - ow / 2 - sw - e : cx + ow / 2 + e; if (u0 < .03 || u0 + sw > len - .03 || y0 + oh - dy > W.top(u0, u0 + sw) - .08) continue; item(B, F, 'shut', cx, { u0, w: sw, y0: y0 + .01, h: oh - dy - .01, kind: c.shutL, col: c.shut, s, d: .05, side: sg }); B.mat(c.shutL, c.shut); F.box(u0, y0 + .01, u0 + sw, y0 + oh - dy, .02, sh0, 'f', 1); B.mat(L.LISSE, c.shut); F.box(u0, y0 + .01, u0 + sw, y0 + oh - dy, .02, sh0, 'tbs'); } }
+      if (!closed && !c.roller && !o.noshut && kind !== 'indus') { const sw = ow / 2, e = c.ecart || 0, dy = arc ? arc * .4 : 0; for (const sg of [-1, 1]) { const u0 = sg < 0 ? cx - ow / 2 - sw - e : cx + ow / 2 + e; if (u0 < .03 || u0 + sw > len - .03 || y0 + oh - dy > W.top(u0, u0 + sw) - .08) continue; item(B, F, 'shut', cx, { u0, w: sw, y0: y0 + .01, h: oh - dy - .01, kind: c.shutL, col: c.shut, s, d: .05, side: sg }); B.mat(c.shutL, c.shut); F.box(u0, y0 + .01, u0 + sw, y0 + oh - dy, .02, sh0, 'f', 1); B.mat(L.LISSE, c.shut); F.box(u0, y0 + .01, u0 + sw, y0 + oh - dy, .02, sh0, 'tbs'); } }
     });
     const door_ = (cx, ow, oh, o = {}) => { const y0 = ground(cx - ow / 2, cx + ow / 2) + .1; return put(cx, y0, ow, oh, o.arc ?? c.arc, ct => {
       const tr = o.trim === undefined ? c.trim : o.trim, arc = o.arc ?? c.arc, dl = o.layer ?? L.PORTE, dcol = o.col || c.door; B.mat(tr ? tr.l : layer, tr ? tr.c : col); F.reveal(ct, dep); const imp = o.layer === undefined && oh > 2.35 ? .42 + arc : 0, yt = y0 + oh - imp;
@@ -118,6 +123,7 @@ export function buildWalls(B, c, ctx, S) {
     const uo = c.i * 3.7 % 9 + (main ? 0 : wi), qn = layer !== L.GALET && layer !== L.MOELLON ? 0 : [[1, w[2], w[3], F.rx, F.rz], [2, w[0], w[1], -F.rx, -F.rz]].reduce((s, [bit, x, z, dx, dz]) => s + (g.w.some(q => q !== w && [[q[0], q[1], q[2], q[3]], [q[2], q[3], q[0], q[1]]].some(([ax, az, bx, bz]) => Math.hypot(ax - x, az - z) < .06 && ((bx - ax) * F.nx + (bz - az) * F.nz) / (Math.hypot(bx - ax, bz - az) || 1) < -.35)) ? bit : 0), 0);
     (c.trous ||= [])[wi] = holes.map(q => q.a);   // baies de chaque pan, pour les enseignes du mode 2077
     wallPoly(B, W, yb, gA, gB, holes, layer, col, seedB, uo, qn); for (const f of items) f();
+    if (c.cordon && nf > 1) for (const q of cv) { const y = datum + fh, y1 = y + c.cordon * ASSISE, u0 = q[0] < .05 ? -.03 : q[0], u1 = q[1] > len - .05 ? len + .03 : q[1]; if (q[2] < .5 || u1 - u0 < .3 || y1 > W.top(q[0], q[1]) - .1) continue; B.mat(L.BRICK, c.tour.c); F.box(u0, y, u1, y1, 0, .03, 'ftbs', [u0 * M, 0, u1 * M, c.cordon / 28]); }
     if (B.items && kind !== 'light' && kind !== 'indus') fittings(B, c, W, { main, street, seg, holes, sd, datum, fh, nf, gr, old });
     // soubassement, genoise, gouttiere, descente
     if (len > 1.5 && kind !== 'light' && kind !== 'indus') { const fr = cv.filter(q => q[2] > .5);

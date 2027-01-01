@@ -5,6 +5,7 @@ import { U, Q as QUAL, terrainMaterial, farMaterial, mineralMaterial, paintMater
 import { buildLayers, buildNoise } from './ground_tex.js';
 import { refineMineral, buildIron } from './ground_extra.js';
 import { buildBridge, buildSmallBridges, DECK } from './ground_bridge.js';
+import * as pic from './place_pic.js';
 import { prepareRail, buildRailway, inWest, railSurface } from './ground_rail.js';
 /* Sol : terrain (grille exacte), chaussees et chemins (carte de distances), trottoirs et marches (maillages drapes), eau, pont.
    Donnees preparees par pipeline/ground_ortho.py, ground_detail.py puis ground.py. */
@@ -43,7 +44,7 @@ export async function create(ctx) {
   // --- terrain central : une geometrie par tuile, variantes eau / escalier separees
   const y = new Float32Array(N * N); for (let i = 0; i < y.length; i++) y[i] = data.terrainCore[i] * hs + ho;
   const nx = (i, j) => (y[j * N + Math.max(i - 1, 0)] - y[j * N + Math.min(i + 1, N - 1)]) / (2 * ST), nz = (i, j) => (y[Math.max(j - 1, 0) * N + i] - y[Math.min(j + 1, N - 1) * N + i]) / (2 * ST);
-  const arr = (k, T) => new T(geoB, geoJ.arrays[k][0], geoJ.arrays[k][1]), cells = geoJ && geoJ.arrays.cells[1] === (N - 1) ** 2 ? arr('cells', Uint8Array).slice() : new Uint8Array((N - 1) * (N - 1));
+  const arr = (k, T) => new T(geoB, geoJ.arrays[k][0], geoJ.arrays[k][1]), cells = geoJ && geoJ.arrays.cells[1] === (N - 1) ** 2 ? arr('cells', Uint8Array).slice() : new Uint8Array((N - 1) * (N - 1)); pic.cellules(cells, N, H);
   const river = data.osm.filter(o => ['river', 'stream'].includes(o.tags.waterway)).flatMap(o => o.pts.slice(1).map((q, i) => { const p = o.pts[i], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [p[0], p[1], q[0], q[1], (q[0] - p[0]) / l, (q[1] - p[1]) / l, o.tags.waterway === 'river' ? 1 : .55]; }));
   const flowAt = (x, z) => { let b = 1e9, f = [0, 0]; for (const s of river) { const dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1))), ex = x - s[0] - dx * t, ez = z - s[1] - dz * t, d = (ex * ex + ez * ez) / (s[6] === 1 ? 900 : 1); if (d < b) { b = d; f = d < 9 ? [s[4] * s[6], s[5] * s[6]] : [0, 0]; } } return f; };
   /* Chaque tuile est coupee en 4 x 4 blocs de 125 m. Un bloc a deux finesses : 2 m (la grille exacte) pres de la camera et partout ou il y a des
@@ -83,7 +84,7 @@ export async function create(ctx) {
   const drape = (n, up) => { const p = arr(n + '_pos', Float32Array), g = new THREE.BufferGeometry(), q = new Float32Array(p.length); for (let k = 0; k < p.length; k += 3) { const u = Math.min(Math.max((p[k] + H) / ST, 0), N - 1.001), w = Math.min(Math.max((p[k + 2] + H) / ST, 0), N - 1.001), i = u | 0, j = w | 0, a = u - i, b = w - j, mix = f => (f(i, j) * (1 - a) + f(i + 1, j) * a) * (1 - b) + (f(i, j + 1) * (1 - a) + f(i + 1, j + 1) * a) * b, X_ = mix(nx), Z_ = mix(nz), l = 1 / Math.hypot(X_, 1, Z_); q[k] = X_ * l; q[k + 1] = l; q[k + 2] = Z_ * l; }
     g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(q, 3)); g.setIndex(new THREE.BufferAttribute(arr(n + '_idx', Uint32Array), 1)); return g; };
   const mineral = mineralMaterial(), paint = paintMaterial(); let fine = null;
-  if (geoJ && cells.length) { const mg = drape('mineral'); fine = refineMineral(mg.attributes.position.array, arr('mineral_att', Uint16Array), mg.index.array, mg.attributes.normal.array); mg.setAttribute('position', new THREE.BufferAttribute(fine.p, 3)); mg.setAttribute('normal', new THREE.BufferAttribute(fine.nor, 3)); mg.setAttribute('att', new THREE.BufferAttribute(fine.att, 2)); mg.setIndex(new THREE.BufferAttribute(fine.idx, 1)); const mm = new THREE.Mesh(mg, mineral); mm.receiveShadow = true; mm.name = 'trottoirs'; group.add(...decouper(mm, 16000));
+  if (geoJ && cells.length) { const mg = drape('mineral'); fine = refineMineral(...pic.mineral(mg.attributes.position.array, arr('mineral_att', Uint16Array), mg.index.array, mg.attributes.normal.array)); mg.setAttribute('position', new THREE.BufferAttribute(fine.p, 3)); mg.setAttribute('normal', new THREE.BufferAttribute(fine.nor, 3)); mg.setAttribute('att', new THREE.BufferAttribute(fine.att, 2)); mg.setIndex(new THREE.BufferAttribute(fine.idx, 1)); const mm = new THREE.Mesh(mg, mineral); mm.receiveShadow = true; mm.name = 'trottoirs'; group.add(...decouper(mm, 16000));
   const pm = new THREE.Mesh(drape('paint'), paint); pm.receiveShadow = true; pm.renderOrder = 1; pm.name = 'marquages'; group.add(...decouper(pm, 10000)); }
   const bridge = buildBridge(ctx, mineral);
   if (bridge) { group.add(bridge.mesh, bridge.deckMesh, bridge.woodMesh); const p = [], n = []; for (const q of bridge.lines) for (const j of [0, 2, 1, 0, 3, 2]) { p.push(...q[j]); n.push(0, 1, 0); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); const m = new THREE.Mesh(g, paint); m.receiveShadow = true; group.add(m); }
@@ -92,7 +93,7 @@ export async function create(ctx) {
   // --- types de surface (0,5 m)
   const nu = ArrayBuffer.isView(type), TN = nu ? Math.sqrt(type.length * 2) : type.width, types = nu ? type : rouge(type), code = nu ? i => types[i >> 1] >> (i & 1) * 4 & 15 : i => types[i]; det.close?.(); type.close?.();
   /** type du sol en (x,z) : voir SURFACE. Sur le tablier du pont : chaussee ou trottoir. */
-  const surfaceType = (x, z, fromY) => { const voie = railSurface(x, z); if (voie) return voie; if (ctx.bridgeHeight(x, z) !== null && bridge && !(fromY < ctx.bridgeHeight(x, z) - 2)) { const l = bridge.locate(x, z); if (l && Math.abs(l.n) < 7) return l.n > DECK.road1 ? 'trottoir' : 'chaussee'; return 'chaussee'; } if (Math.abs(x) >= H || Math.abs(z) >= H) return 'sol'; return SURFACE[code(Math.floor((z + H) / (2 * H) * TN) * TN + Math.floor((x + H) / (2 * H) * TN))] || 'sol'; };
+  const surfaceType = (x, z, fromY) => { const voie = railSurface(x, z) || pic.type(x, z); if (voie) return voie; if (ctx.bridgeHeight(x, z) !== null && bridge && !(fromY < ctx.bridgeHeight(x, z) - 2)) { const l = bridge.locate(x, z); if (l && Math.abs(l.n) < 7) return l.n > DECK.road1 ? 'trottoir' : 'chaussee'; return 'chaussee'; } if (Math.abs(x) >= H || Math.abs(z) >= H) return 'sol'; return SURFACE[code(Math.floor((z + H) / (2 * H) * TN) * TN + Math.floor((x + H) / (2 * H) * TN))] || 'sol'; };
   if (fine) group.add(buildIron(ctx, fine, surfaceType, ironMaterial()));
   if (bridge) bridge.pierData.forEach(([x, z, w, on], i) => U.uPier.value[i].set(x, z, w, on));
   group.traverse(o => { if (o.isMesh) { o.matrixAutoUpdate = false; o.updateMatrix(); } });
