@@ -47,4 +47,4 @@ Murs, clôtures et portails fermés arrêtent le promeneur. Plantes : `public/da
 Le cap EXIF peut être faux de 5 à 10°. Ajuster ensemble position, focale et orientation de toutes les photos sur des angles de bâtiments connus et sur les objets communs à deux photos voisines, puis projeter chaque baie sur son mur.
 
 ## Fiche « simple »
-Pour corriger une façade générée sans tout redessiner : `"<id>": {"simple": {"mur": "ENDUIT|BRICK|BRICK_OLD|GALET|MOELLON|PARPAING|BARDAGE", "teinte": "#rrggbb", "aveugles": [caps des murs sans ouverture]}}`.
+Pour corriger une façade générée sans tout redessiner : `"<id>": {"simple": {"mur": "ENDUIT|BRICK|BRICK_OLD|GALET|MOELLON|PARPAING|BARDAGE", "teinte": "#rrggbb", "aveugles": [caps des murs sans ouverture], "grille": "#rrggbb"}}`. `grille` : la porte sur rue devient une grille à barreaux de cette teinte. Dans `walls.json`, `teinte_vue` impose la teinte d'un mur connu sur place.

@@ -5,6 +5,7 @@ import { makeTime } from './time.js';
 import { LITE, MINI, verser } from './lite.js';
 import { ETAT, choisir, descendre, veiller } from './profil.js';
 import { preparer } from '../world/place_pic.js';
+import { preparer as niveler } from '../world/ground_niveau.js';
 import { customCollision } from '../world/buildings_custom.js';
 const Q = new URLSearchParams(location.search), boot = document.getElementById('boot');
 const DATA = import.meta.env.BASE_URL + 'data/';
@@ -34,6 +35,7 @@ async function main() {
   const ctx = { THREE, scene, camera, renderer, data, uniforms, params: Q, baseUrl: import.meta.env.BASE_URL, modules: {}, events: new EventTarget(),
     quality: LITE ? 'low' : ETAT.profil, lite: LITE, mini: MINI, profil: ETAT, recharger: q => recharger(ctx, q), texUrl: import.meta.env.BASE_URL + (LITE ? 'tex/m/' : 'tex/'),   // versions legeres : voir profil.js et lite.js
      ...makeHeight(data.meta, tc, tf, data.roads), collision: makeCollision([...data.buildings, ...customCollision(data.custom)]), time: makeTime(data.meta, uniforms), render: null };
+  niveler(ctx);    // trottoirs au pied d'un jardin sureleve
   preparer(ctx);   // place Jacques Pic : deux niveaux de part et d'autre des murs, avant toute lecture d'altitude
   if (Q.has('t')) ctx.time.setHours(+Q.get('t')); if (Q.has('day')) ctx.time.setDay(+Q.get('day'));
   // Depart : bas de la rue Auguste Berger, face au clocher. ?pos=x,z[,hauteur sol] &yaw=deg (0=nord,90=est) &pitch=deg

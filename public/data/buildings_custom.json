@@ -2623,5 +2623,6 @@
    ]
   }
  },
+ "BATIMENT0000000348056277": {"simple": {"mur": "BRICK_OLD", "grille": "#34553f"}},
  "BATIMENT0000000348056618": {"simple": {"mur": "ENDUIT", "teinte": "#d6cbb2", "aveugles": [315]}}
 }

@@ -107,6 +107,7 @@ def matter(i, a):
         if k.startswith('brique') or (red and old): cap = ['b', st([246, 236, 226])]
         elif k in ('galets', 'moellon') and hsh(g, 4) < .6: cap = ['b', st([236, 226, 214])]
         else: cap = ['d', st(light(t, 142, 196))]
+    if a.get('teinte_vue'): col = hx(a['teinte_vue']); cap = cap and ['d', st([v * 1.06 for v in col])]   # teinte connue sur place : ni melange ni tirage
     return k, st(col), cap
 def side(P):                                                                       # stations tous les 2 m au plus, sommets d'origine compris
     o = []

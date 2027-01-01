@@ -61,6 +61,12 @@ export function wallPoly(B, W, yb, gA, gB, holes, layer, col, seed, uo = 0, quoi
   const o = c.filter((p, i) => { const q = c[(i + 1) % c.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > .004; }), all = [...o, ...holes.flat()]; if (o.length < 3) return; B.mat(layer, col, seed); B.fac = FAC.add(holes.filter(h => h.a).map(h => [(h.a[0] + h.a[1]) / 2 + uo, (h.a[1] - h.a[0]) / 2, h.a[2], h.a[3]]), uo, uo + len, quoins);
   B.poly(all.map(p => F.P(p[0], p[1])), o, [F.nx, 0, F.nz], all.map(p => [(p[0] + uo) * M, -p[1] * M]), all.map(p => [p[1] - (gA + (gB - gA) * p[0] / len), W.at(Math.max(0, Math.min(len, p[0]))) - p[1]]), holes); B.fac = 0;
 }
+/** porte a barreaux (fiche « simple », cle grille) : passage sombre derriere, cadre et traverse en fer plat, barreaux depassant la traverse haute */
+function grille(B, F, ct, cx, y0, ow, oh, layer, col, fer) {
+  const P = .95, a = cx - ow / 2 + .012, b = cx + ow / 2 - .012, y = y0 + .035, t = y0 + oh - .20, n = Math.max(4, Math.round((b - a) / .085)), d = -.10; B.mat(layer, col); F.reveal(ct, P); B.mat(L.LISSE, [26, 31, 22]); F.fill(ct, -P + .01); B.mat(L.PIERRE, STONE); F.box(cx - ow / 2 - .02, y0 - .4, cx + ow / 2 + .02, y0, -P, .03);
+  B.mat(L.METAL, fer); for (const [u0, u1] of [[a, a + .035], [b - .035, b]]) F.box(u0, y, u1, t, d - .012, d + .012); for (const v of [y, y + (t - y) * .52, t - .035]) F.box(a + .035, v, b - .035, v + .035, d - .012, d + .012);
+  for (let k = 1; k < n; k++) { const u = a + (b - a) * k / n; F.box(u - .007, y, u + .007, y0 + oh - .03, d + .012, d + .026); } F.box(b - .13, y + (t - y) * .52 + .05, b - .02, y + (t - y) * .52 + .07, d + .012, d + .05);
+}
 export function buildWalls(B, c, ctx, S) {
   const { b, g, h, old, kind } = c, G = ctx.groundHeight, yb = b.gmin - .7, mw = g.w[c.main], seedB = h(20);
   const gr = (F, u) => { const p = F.P(u, 0, .25); return G(p[0], p[2]); }; let datum = b.gmax;
@@ -86,6 +92,7 @@ export function buildWalls(B, c, ctx, S) {
       if (!closed && !c.roller && !o.noshut && kind !== 'indus') { const sw = ow / 2, e = c.ecart || 0, dy = arc ? arc * .4 : 0; for (const sg of [-1, 1]) { const u0 = sg < 0 ? cx - ow / 2 - sw - e : cx + ow / 2 + e; if (u0 < .03 || u0 + sw > len - .03 || y0 + oh - dy > W.top(u0, u0 + sw) - .08) continue; item(B, F, 'shut', cx, { u0, w: sw, y0: y0 + .01, h: oh - dy - .01, kind: c.shutL, col: c.shut, s, d: .05, side: sg }); B.mat(c.shutL, c.shut); F.box(u0, y0 + .01, u0 + sw, y0 + oh - dy, .02, sh0, 'f', 1); B.mat(L.LISSE, c.shut); F.box(u0, y0 + .01, u0 + sw, y0 + oh - dy, .02, sh0, 'tbs'); } }
     });
     const door_ = (cx, ow, oh, o = {}) => { const y0 = ground(cx - ow / 2, cx + ow / 2) + .1; return put(cx, y0, ow, oh, o.arc ?? c.arc, ct => {
+      if (c.grille && main && o.layer === undefined) return grille(B, F, ct, cx, y0, ow, oh, layer, col, c.grille);
       const tr = o.trim === undefined ? c.trim : o.trim, arc = o.arc ?? c.arc, dl = o.layer ?? L.PORTE, dcol = o.col || c.door; B.mat(tr ? tr.l : layer, tr ? tr.c : col); F.reveal(ct, dep); const imp = o.layer === undefined && oh > 2.35 ? .42 + arc : 0, yt = y0 + oh - imp;
       if (dl === L.PORTE) item(B, F, 'door', cx, { cx, y0, w: ow, h: oh - imp - (imp ? 0 : arc), dep, col: dcol, s: sd(cx * 9), imp, arc, old, step: o.step ?? .22, stone: STONE }); else if (dl === L.PORTAIL || dl === L.GARAGE) item(B, F, 'gate', cx, { cx, y0, w: ow, h: oh, dep, col: dcol, s: sd(cx * 9), garage: dl === L.GARAGE, arc });
       if (dl >= 30) { B.mat(dl, dcol, sd(cx * 9)); F.fill(ct, -dep + .02); } else if (imp) { B.mat(dl, dcol); if (ow < 1.15) F.rect(cx - ow / 2, y0, cx + ow / 2, yt, -dep + .03, [0, 0, .5, 1]); else F.rect(cx - ow / 2, y0, cx + ow / 2, yt, -dep + .03, 1); B.mat(L.VITRE_MOD, dcol, sd(5)); F.fill(ct.map(q => [q[0], Math.max(q[1], yt)]), -dep + .02); }
