@@ -41,17 +41,26 @@ export async function create(ctx) {
   const pub = ctx.data.treesPublic || [], pubNear = (x, z) => pub.some(t => (t.x - x) ** 2 + (t.z - z) ** 2 < 9.6); for (const t of pub) plants.push({ k: 'tetard', x: t.x, z: t.z, h: 4.9 + RP() * .9, r: 2.9 + RP() * .6 });
   const dv = new DataView(bin), nb = meta.nNear + meta.nFar, n = nb + plants.length, trees = [], rec = new Array(n);
   const SPT = [[1.08, 1.06, .95], [1, 1.04, .95], [1.02, 1.04, 1.02], [.97, 1, .95], [1, 1, .92], [1, 1.05, .9], [1.06, 1.08, .92], [1.02, 1.05, .95], [.92, .98, 1.04], [1.05, 1.02, .9]];
-  const R = rng(5), surf = ctx.modules.ground?.surfaceType, ROAD = new Set(['chaussee', 'passage', 'eau']);
+  const R = rng(5), surf = ctx.modules.ground?.surfaceType, ROAD = new Set(['chaussee', 'passage', 'eau']), ASPH = new Set(['chaussee', 'passage']);
+  /** vrai si le pied est hors route et hors eau, et si le tronc (rayon tr) ne mord pas sur la chaussee */
+  const auSec = (x, z, tr) => !ROAD.has(surf(x, z)) && ![[tr, 0], [-tr, 0], [0, tr], [0, -tr]].some(([a, b]) => ASPH.has(surf(x + a, z + b)));
+  /** point libre le plus proche, a max metres au plus, sinon null */
+  const ecarte = (x, z, tr, max) => { for (let d = .25; d <= max; d += .25) for (let q = 0; q < 16; q++) { const u = x + Math.cos(q * Math.PI / 8) * d, w = z + Math.sin(q * Math.PI / 8) * d; if (auSec(u, w, tr) && !ctx.collision.buildingAt(u, w)) return [u, w]; } return null; };
+  const tronc = (v, h) => SPECS[v].stems || SPECS[v].cone && SPECS[v].cone !== 'cypres' ? .3 : Math.max(.08, SPECS[v].tr * h / SPECS[v].H);
+  if (surf) for (const p of plants) if (!p.soft && !auSec(p.x, p.z, .12)) { const q = ecarte(p.x, p.z, .12, 1); if (q) [p.x, p.z] = q; }   // releves a la main : 1 m au plus, les arbres des places goudronnees restent ou la photo les montre
   const swaps = gardens.flatMap(g => g.respecies || []).map(s => { let b = -1, d = 36; for (let i = 0; i < meta.nNear; i++) { const e = (dv.getInt16(i * 10, true) / 10 - s.x) ** 2 + (dv.getInt16(i * 10 + 2, true) / 10 - s.z) ** 2; if (e < d) { d = e; b = i; } } return [b, KIND[s.k]]; }), swap = new Map(swaps);
   for (let i = 0; i < nb; i++) {
     const o = i * 10; let x = dv.getInt16(o, true) / 10, z = dv.getInt16(o + 2, true) / 10; const h = dv.getUint8(o + 4) / 5, r = dv.getUint8(o + 5) / 20, sp = dv.getUint8(o + 6), k = R(), v = swap.get(i) ?? pick(sp, h, k);
-    let ok = !(i < meta.nNear && (cleared(x, z) || pubNear(x, z))); if (ok && i < meta.nNear && surf && ROAD.has(surf(x, z))) { ok = false; for (let q = 0; q < 24 && !ok && r > 2.6; q++) { const a = q * .785, d = .8 * (1 + (q >> 3)), u = x + Math.cos(a) * d, w = z + Math.sin(a) * d; if (!ROAD.has(surf(u, w)) && !ctx.collision.buildingAt(u, w)) { x = u; z = w; ok = true; } } }
+    let ok = !(i < meta.nNear && (cleared(x, z) || pubNear(x, z))); const tr = tronc(v, h);
+    if (ok && i < meta.nNear && surf && !auSec(x, z, tr)) { const dessus = ROAD.has(surf(x, z)), q = ecarte(x, z, tr, dessus ? r > 2.6 ? 2.5 : 0 : 1); if (q) [x, z] = q; else if (dessus) ok = false; }
     if (ok && i < meta.nNear && h < 5) [x, z] = ctx.collision.resolve(x, z, Math.min(.95, r * .8));   // arbuste contre un mur : il recule au lieu de le traverser
+    if (ok && i < meta.nNear && h < 5 && surf && ROAD.has(surf(x, z))) ok = false;   // ... sauf si le recul le met sur la route
+    if (ok && i < meta.nNear && h <= 5 && releve?.passage?.(x, z, r * .6)) ok = false;   // arbuste devant un portail : le LiDAR a pris le portail ou une voiture pour une plante
     if (ok && x < 0 && onRailway(x, z, 1.6)) ok = false;   // voie ferree et quai
     if (!ok) { rec[i] = null; continue; }
     const y = groundHeight(x, z) - .08, c = [7, 8, 9].map((q, j) => Math.min(1.35, Math.max(.72, Math.pow((dv.getUint8(o + q) + 20) / [80, 95, 84][j], .5))) * SPT[sp][j] * (.93 + .14 * R())), s = Math.min(1.35, Math.max(.34, h / 13));
     rec[i] = { x, y, z, h, r, v, s, yaw: R() * 6.283, c };
-    if (i < meta.nNear) trees.push({ x, z, r, h, trunk: SPECS[v].stems || SPECS[v].cone && SPECS[v].cone !== 'cypres' ? .3 : Math.max(.08, SPECS[v].tr * h / SPECS[v].H) });
+    if (i < meta.nNear) trees.push({ x, z, r, h, trunk: tr });
   }
   plants.forEach((p, j) => { let v = KIND[p.k]; if (v === undefined) { console.warn('[vegetation] espece inconnue', p.k); rec[nb + j] = null; return; } if (p.k === 'tetard' && j % 2) v = KIND.tetard2;
     const y = (p.y ?? groundHeight(p.x, p.z)) - .04, s = Math.min(1.35, Math.max(.34, p.h / 13)), c = (p.c || [1, 1, 1]).map(q => q * (.94 + .12 * R())); rec[nb + j] = { x: p.x, y, z: p.z, h: p.h, r: p.r, v, s, yaw: R() * 6.283, c }; if (!p.soft && p.k !== 'hortensia') trees.push({ x: p.x, z: p.z, r: p.r, h: p.h, trunk: /^olivier$|boule|photinia|laurier/.test(p.k) ? p.r * .6 : .12 }); });

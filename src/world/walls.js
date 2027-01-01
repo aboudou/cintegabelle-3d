@@ -1,5 +1,5 @@
 // Murs, murets, soutenements, clotures et portails releves (pipeline/walls.py -> public/data/walls.json). Fusionnes en quelques blocs, matiere des facades.
-// API : { covers(x, z, 'mur'|'haie'), hedges, group, stats }. covers : le releve fait foi ici, ne pas poser de mur OSM ni de haie automatique.
+// API : { covers(x, z, 'mur'|'haie'), passage(x, z, r), hedges, group, stats }. passage : vrai si un objet de rayon r gene un portail. covers : le releve fait foi ici, ne pas poser de mur OSM ni de haie automatique.
 import * as THREE from 'three';
 import { L, M, Block, hex, makeMaterial } from './buildings_mesh.js';
 import { MUR } from './buildings_custom_site.js';
@@ -25,7 +25,7 @@ function meshTex() { const W = 512, c = document.createElement('canvas'); c.widt
   const d = g.getImageData(0, 0, W, 2 * W); for (let i = 0; i < d.data.length; i += 4) d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; const t = new THREE.DataTexture(new Uint8Array(d.data.buffer), W, 2 * W, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t; }
 
 export async function create(ctx) {
-  const D = await fetch(ctx.baseUrl + 'data/walls.json').then(r => r.ok ? r.json() : null).catch(() => null); if (!D) { console.warn('[walls] walls.json manquant : lancer pipeline/walls.py'); return { covers: () => false, hedges: [] }; }
+  const D = await fetch(ctx.baseUrl + 'data/walls.json').then(r => r.ok ? r.json() : null).catch(() => null); if (!D) { console.warn('[walls] walls.json manquant : lancer pipeline/walls.py'); return { covers: () => false, passage: () => false, hedges: [] }; }
   const mat = ctx.modules.buildings?.meshes?.[0]?.material || (await makeMaterial(ctx)).material, t0 = performance.now(), group = new THREE.Group(); group.name = 'murs'; ctx.scene.add(group);
   const G = ctx.groundHeight, solid = [], T = { p: [], n: [], u: [], c: [], i: [] }, lines = D.murs.map(m => ({ m, P: pairs(m.p) }));
   // blocs : deux colonnes en x, quantiles en z
@@ -93,7 +93,10 @@ export async function create(ctx) {
   for (const { P, m } of lines) for (let i = 1; i < P.length; i++) put(P[i - 1], P[i], m.t === 'haie' || m.t === 'mur' ? 2.5 : 1.8);
   const rings = [...D.zone]; for (const f of D.faux) { if (f.length > 3 && len(f[0], f.at(-1)) < .5) rings.push(f); f.forEach((p, i) => put(f[i - 1] || p, p, 2)); }
   const covers = (x, z) => rings.some(r => inside(r, x, z)) || !!near.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL))?.some(([a, b, w]) => segD(x, z, a, b) < w);
+  // passage des portails : toute la largeur, 4 m cote rue et 3 m cote jardin
+  const passages = D.portails.map(g => { const [a, b] = pairs(g.p), l = len(a, b), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l; return { a, l, ux, uz, s: (g.r[1] - a[1]) * ux - (g.r[0] - a[0]) * uz < 0 ? -1 : 1 }; });
+  const passage = (x, z, r = 0) => passages.some(({ a, l, ux, uz, s }) => { const dx = x - a[0], dz = z - a[1], u = dx * ux + dz * uz, v = (dz * ux - dx * uz) * s; return u > -r && u < l + r && v > -3 - r && v < 4 + r; });
   const hedges = D.haies.map(h => { const p = []; for (let i = 0; i < h.p.length; i += 3) p.push(h.p[i], h.p[i + 1], Math.max(.6, Math.min(4.5, h.p[i + 2] - G(h.p[i], h.p[i + 1]) + .1))); return { w: h.w, c: h.c, p }; });
   const stats = { ms: Math.round(performance.now() - t0), murs: lines.length, tris: group.children.reduce((s, o) => s + (o.geometry?.index.count || 0) / 3, 0), appels: group.children.length }; console.info('[walls]', D.source, JSON.stringify(stats));
-  return { covers, hedges, group, stats, data: D };
+  return { covers, passage, hedges, group, stats, data: D };
 }

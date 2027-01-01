@@ -16,6 +16,15 @@ export async function create(ctx) {
   const edge = (x, z) => { let m = 99; for (const [ax, az, bx, bz, w] of segs.get(kk(x, z)) || []) { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(x - ax - dx * t, z - az - dz * t) - w); } return m; };
   const free = (x, z, r) => { if (at(x, z)) return false; const p = collision.resolve(x, z, r); return Math.hypot(p[0] - x, p[1] - z) < 1e-3; };
 
+  // La largeur BD TOPO est souvent plus etroite que l'enrobe dessine, et l'axe decale : la carte des sols fait foi pour les mats.
+  const surf = ctx.modules.ground?.surfaceType, ROULE = new Set(['chaussee', 'passage', 'parking', 'eau']), auSec = (x, z, m = .3) => !surf || ![[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]].some(([a, b]) => ROULE.has(surf(x + a, z + b)));
+  const troncs = new Map(), kt = (x, z) => Math.floor(x / 4) * 4096 + Math.floor(z / 4); for (const a of ctx.modules.vegetation?.trees || []) { const k = kt(a.x, a.z); (troncs.get(k) || troncs.set(k, []).get(k)).push(a); }
+  const tronc = (x, z) => { for (let a = -4; a < 5; a += 4) for (let b = -4; b < 5; b += 4) for (const q of troncs.get(kt(x + a, z + b)) || []) if (Math.hypot(q.x - x, q.z - z) < q.trunk + .4) return true; return false; };
+  /** pied de mat du cote (nx,nz) de l'axe : pres du bord theorique, sinon au premier sol hors chaussee, sans franchir de mur ; null si rien a moins de 5 m */
+  const pied = (x, z, nx, nz, w) => { const g0 = ctx.groundHeight(x, z), P = o => [x + nx * (w + o), z + nz * (w + o)], ok = (X, Z) => free(X, Z, .35) && edge(X, Z) >= .4 && ctx.bridgeHeight(X, Z) === null && auSec(X, Z) && !tronc(X, Z) && !ctx.modules.walls?.passage?.(X, Z, .3) && Math.abs(ctx.groundHeight(X, Z) - g0) <= 1.2;
+    for (const o of [.75, 1.1, .5]) { const q = P(o); if (ok(...q)) return q; }
+    if (surf) for (let o = .6; o < 5; o += .15) { const q = P(o); if (!free(...q, .12)) return null; if (ok(...q)) return q; } return null; };
+
   // --- implantation
   const lamps = [], cells = new Map(), ck = (x, z) => Math.floor(x / 30) * 1000 + Math.floor(z / 30), near = (x, z, d) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const l of cells.get(ck(x + a * 30, z + b * 30)) || []) if ((l.x - x) ** 2 + (l.z - z) ** 2 < d * d) return true; return false; };
   const put = l => { lamps.push(l); const k = ck(l.x, l.z); (cells.get(k) || cells.set(k, []).get(k)).push(l); };
@@ -32,19 +41,24 @@ export async function create(ctx) {
         if (n && best < .4 && n[2] * -nx + n[3] * -nz > .75 && !at(n[0] + n[2] * .35, n[1] + n[3] * .35)) { const arm = old ? .85 : 1.1, g = ctx.surfaceHeight(n[0] + n[2] * arm, n[1] + n[3] * arm), y = g + Math.min(old ? 4.7 : 5.6, b.h - .5); put({ x: n[0] + n[2] * arm, y, z: n[1] + n[3] * arm, ax: n[0], az: n[1], yaw: Math.atan2(-n[3], n[2]), type: old ? 0 : 1, ground: g }); return true; } } }
     if (mode === 'mur') return false;
     // sinon mat au bord de la chaussee
-    for (const o of [.75, 1.1, .5]) { const X = x + nx * (w + o), Z = z + nz * (w + o); if (!free(X, Z, .35) || edge(X, Z) < .4 || ctx.bridgeHeight(X, Z) !== null) continue; const g = ctx.groundHeight(X, Z), modern = !old && major, h = old ? 4.1 : modern ? 7.2 : 5.4, arm = old ? 0 : modern ? 1.3 : .7;
-      if (Math.abs(g - ctx.groundHeight(x, z)) > 1.2) continue; put({ x: X - nx * arm, y: g + h, z: Z - nz * arm, ax: X, az: Z, yaw: Math.atan2(nz, -nx), type: old ? 2 : modern ? 4 : 3, ground: g }); return true; }
+    const q = pied(x, z, nx, nz, w); if (q) { const [X, Z] = q, g = ctx.groundHeight(X, Z), modern = !old && major, h = old ? 4.1 : modern ? 7.2 : 5.4, arm = old ? 0 : modern ? 1.3 : .7;
+      put({ x: X - nx * arm, y: g + h, z: Z - nz * arm, ax: X, az: Z, yaw: Math.atan2(nz, -nx), type: old ? 2 : modern ? 4 : 3, ground: g }); return true; }
     return false;
   };
+  /** cote ou poser un mat : celui qui a un trottoir, sinon le cote habituel s */
+  const cote = (x, z, tx, tz, w, s) => { if (!surf) return s; const T = k => { const q = pied(x, z, -tz * k, tx * k, w); return !!q && surf(...q) === 'trottoir'; }; return !T(s) && T(-s) ? -s : s; };
   for (const f of FIXES) { const a = f.cap * Math.PI / 180, g = ctx.groundHeight(f.x, f.z), ux = Math.sin(a), uz = -Math.cos(a); put({ x: f.x + ux * .4, y: g + f.h, z: f.z + uz * .4, ax: f.x, az: f.z, yaw: Math.atan2(-uz, ux), type: 5, ground: g }); }
-  for (const o of data.osm) if (o.tags.highway === 'street_lamp') { const [x, z] = o.pts[0]; if (!free(x, z, .3)) continue; const g = ctx.groundHeight(x, z), t = centre(x, z) ? 2 : 3; put({ x, y: g + (t === 2 ? 4.1 : 5.4), z, ax: x, az: z, yaw: 0, type: t, ground: g }); }
+  /** lampadaire OpenStreetMap tombe sur la chaussee : ramene au bord s'il est a moins de 1,5 m, sinon laisse ou il est */
+  const recale = (x, z) => { if (!auSec(x, z, 0)) for (let d = .25; d <= 1.5; d += .25) for (let k = 0; k < 16; k++) { const X = x + Math.cos(k * Math.PI / 8) * d, Z = z + Math.sin(k * Math.PI / 8) * d; if (auSec(X, Z, .2) && free(X, Z, .3)) return [X, Z]; } return [x, z]; };
+  for (const o of data.osm) if (o.tags.highway === 'street_lamp') { const [x, z] = recale(...o.pts[0]); if (!free(x, z, .3)) continue; const g = ctx.groundHeight(x, z), t = centre(x, z) ? 2 : 3; put({ x, y: g + (t === 2 ? 4.1 : 5.4), z, ax: x, az: z, yaw: 0, type: t, ground: g }); }
   // les rues les plus importantes d'abord, pour qu'elles gardent un rythme regulier
   for (const r of [...roads].sort((a, b) => a.importance - b.importance || (a.name || '~').localeCompare(b.name || '~'))) {
     if (!r.urban || r.private || r.bridge || !/chauss|Rond|Escalier/.test(r.nature)) continue;
     const w = wOf(r) / 2, major = w >= 2.4 || r.importance <= 4; let s = hash(r.pts[0][0] | 0, 3) > .5 ? 1 : -1, acc = 0;
     for (let i = 1; i < r.pts.length; i++) { const p = r.pts[i - 1], q = r.pts[i], L = Math.hypot(q[0] - p[0], q[2] - p[2]); if (L < .01) continue; const tx = (q[0] - p[0]) / L, tz = (q[2] - p[2]) / L;
       for (let d = 1.5 - acc % 1.5; d < L; d += 1.5) { const x = p[0] + tx * d, z = p[2] + tz * d; if (Math.abs(x) > H || Math.abs(z) > H) continue; const gap = centre(x, z) ? 22 : major ? 29 : 27; const late = w < 2.4 ? 3 : 0;   // rues etroites : on attend une facade avant de se rabattre sur un mat
-        tryAt(x, z, tx, tz, w, s, major, gap, 'mur') || tryAt(x, z, tx, tz, w, -s, major, gap + 1.5, 'mur') || tryAt(x, z, tx, tz, w, s, major, gap + late, 'mat') || tryAt(x, z, tx, tz, w, -s, major, gap + late + 2.5, 'mat'); } acc += L; }
+        if (tryAt(x, z, tx, tz, w, s, major, gap, 'mur') || tryAt(x, z, tx, tz, w, -s, major, gap + 1.5, 'mur')) continue;
+        if (near(x, z, gap + late)) continue; const c = cote(x, z, tx, tz, w, s); tryAt(x, z, tx, tz, w, c, major, gap + late, 'mat') || tryAt(x, z, tx, tz, w, -c, major, gap + late + 2.5, 'mat'); } acc += L; }
   }
   // Pont sur l'Ariege : sept candelabres sur le mur qui separe la chaussee de la passerelle (vue aerienne)
   if (ctx.mainBridge) for (const t of [20, 39.6, 60.6, 80.6, 100.7, 120.9, 140.9]) { const q = ctx.mainBridge.at(t, 4.36), g = q.y + 1; put({ x: q.x, y: g + 4.1, z: q.z, ax: q.x, az: q.z, yaw: 0, type: 2, ground: g }); }
