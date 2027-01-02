@@ -325,10 +325,11 @@ def assemble(k):
     kinds = [x[2] for x in leaves]; err = [x[3] for x in leaves]
     return dict(r=out, s=steps, w=W, c=ch, q=[kinds, round(float(np.mean(err)), 3), fb])
 if __name__ == '__main__':
-    ctx = get_context('fork'); n = len(B)
+    ctx = get_context('fork'); n = len(B); ids = [b['id'] for b in B]; VU = {ids.index(k): o for k, o in json.load(open(f'{HERE}/corrections/buildings_geo_vu.json')).items() if k in ids}      # toits releves a la main : corrections/ecole_toits.py
     with ctx.Pool() as p: FITS = p.map(fit_building, range(n), 8)
     globals()['FITS'] = FITS
     with ctx.Pool() as p: G = p.map(assemble, range(n), 8)
+    for i, o in VU.items(): G[i] = o['geo']
     json.dump(G, open(f'{DATA}/buildings_geo.json', 'w'), separators=(',', ':'))
     if not os.path.exists(f'{DATA}/buildings_photos.json'): open(f'{DATA}/buildings_photos.json', 'w').write('{}')   # crochet : {id batiment: 'tex/facades/x.jpg'}
     import collections

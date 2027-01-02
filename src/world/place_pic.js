@@ -41,13 +41,13 @@ const dans = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i <
 const distance = (r, x, z) => dans(r, x, z) ? 0 : Math.min(...r.map((p, i) => { const q = r[(i + 1) % r.length], dx = q[0] - p[0], dz = q[1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - p[0] - dx * t, z - p[1] - dz * t); }));
 // --- decoupe : polygone moins un convexe ; points [x, z]
 const moitie = (P, a, b, sg) => { const o = [], f = p => ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) * sg; P.forEach((p, i) => { const q = P[(i + 1) % P.length], u = f(p), v = f(q); if (u >= 0) o.push(p); if ((u > 0 && v < 0) || (u < 0 && v > 0)) { const t = u / (u - v); o.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } }); return o; };
-const aire = P => P.reduce((s, p, i) => { const q = P[(i + 1) % P.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
+export const aire = P => P.reduce((s, p, i) => { const q = P[(i + 1) % P.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
 /** reste de decoupe de moins de 1 cm de large : a jeter */
 const lame = P => Math.abs(aire(P)) < .01 * Math.max(...P.map((p, i) => { const q = P[(i + 1) % P.length]; return Math.hypot(q[0] - p[0], q[1] - p[1]); }));
-const garder = P => P.length > 2 && Math.abs(aire(P)) > 1e-4;
+export const garder = P => P.length > 2 && Math.abs(aire(P)) > 1e-4;
 const croise = (P, C) => { for (const k of [0, 1]) if (Math.max(...P.map(p => p[k])) <= Math.min(...C.map(p => p[k])) || Math.min(...P.map(p => p[k])) >= Math.max(...C.map(p => p[k]))) return false; return true; };
-function moins(L_, C) { const sg = aire(C) > 0 ? 1 : -1, o = []; for (const P of L_) { if (!croise(P, C)) { o.push(P); continue; } let r = P; const hors = []; for (let i = 0; i < C.length && garder(r); i++) { const a = C[i], b = C[(i + 1) % C.length], h = moitie(r, a, b, -sg); if (garder(h)) hors.push(h); r = moitie(r, a, b, sg); } o.push(...(garder(r) ? hors : [P])); } return o; }
-const inter = (P, C) => { const sg = aire(C) > 0 ? 1 : -1; C.forEach((a, i) => { if (P.length > 2) P = moitie(P, a, C[(i + 1) % C.length], sg); }); return P; };
+export function moins(L_, C) { const sg = aire(C) > 0 ? 1 : -1, o = []; for (const P of L_) { if (!croise(P, C)) { o.push(P); continue; } let r = P; const hors = []; for (let i = 0; i < C.length && garder(r); i++) { const a = C[i], b = C[(i + 1) % C.length], h = moitie(r, a, b, -sg); if (garder(h)) hors.push(h); r = moitie(r, a, b, sg); } o.push(...(garder(r) ? hors : [P])); } return o; }
+export const inter = (P, C) => { const sg = aire(C) > 0 ? 1 : -1; C.forEach((a, i) => { if (P.length > 2) P = moitie(P, a, C[(i + 1) % C.length], sg); }); return P; };
 // --- trois grilles de 2 m : origine (ce que le maillage du sol a suivi), bas (rue, jardins), haut (la place prolongee a plat au-dela de ses bords)
 let G0 = null, BAS = null, HAUT = null, VU = null;
 const tri = (G, x, z) => { const u = Math.min(Math.max((x - X0) / ST, 0), NX - 1.001), v = Math.min(Math.max((z - Z0) / ST, 0), NZ - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * NX + i, p = G[k + 1], q = G[k + NX]; if (a + b <= 1) return G[k] + (p - G[k]) * a + (q - G[k]) * b; const r = G[k + NX + 1]; return r + (q - r) * (1 - a) + (p - r) * (1 - b); };

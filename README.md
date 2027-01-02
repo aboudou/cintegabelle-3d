@@ -67,7 +67,7 @@ La forme du village est mesurée. Son apparence, vue de la rue, est en grande pa
 | Lampadaires, plaques d'égout, jardinières, panneaux d'entrée | Placés de façon plausible | Supposés |
 | Habitants, véhicules | Générés | Fictifs |
 
-**Exception :** la façade de l'église, le moulin du Calvaire, la gare et quelques maisons ont été modélisés d'après des photos.
+**Exception :** la façade de l'église, le moulin du Calvaire, la gare, l'ancienne école (bibliothèque), la mairie côté rue et côté cour, son annexe, les garages et quelques maisons ont été modélisés d'après des photos.
 
 ### Limites des sources
 - **Vu du ciel, on ne voit pas les murs.** C'est la limite principale : une vue aérienne donne les toits, le sol et l'emprise des bâtiments, mais ni la couleur d'un enduit ni la position d'une fenêtre.
@@ -76,6 +76,7 @@ La forme du village est mesurée. Son apparence, vue de la rue, est en grande pa
 - **Les arbres et les ombres cachent le sol.** Certains bords de rue sont déduits, surtout sous les platanes de l'avenue du Lauragais et de l'avenue de la Gare.
 - **Le laser confond parfois** le bord d'un toit avec un arbre, ou la cime d'un arbre avec un pont. Les cas repérés sont corrigés, il peut en rester.
 - **Place Jacques Pic :** le tracé des escaliers et de la terrasse vient de la vue aérienne et du laser. Le bas de l'escalier nord, caché par un platane, est déduit ; la hauteur du muret est supposée. Les matières de la mairie et des murets viennent d’une connaissance des lieux, sans relevé ; leurs teintes sont approchées.
+- **Derrière la mairie :** le pignon est de l'école et l'arrière de l'annexe et des garages n'ont été vus sur aucune photo ; ils sont laissés sans ouverture. La façade de la mairie sur la place Jacques Pic reste approchée.
 - **Les petits escaliers** n'ont pas toujours le bon nombre de marches : il est calculé d'après la pente.
 - **La zone détaillée** couvre 2 km × 2 km autour du bourg. Au-delà, le paysage est simplifié. Les hameaux n'y figurent pas.
 

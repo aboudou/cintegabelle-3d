@@ -92,7 +92,8 @@ def matter(i, a):
     x, z = a['l'].interpolate(.5, True).coords[0]; old = old_at(x, z); m = a['matiere']; g = A[root(i)]['id']; t = hx(a['teinte']); r, h = hsh(g), max(a['h'], a.get('h2', 0)); s = a['kind'] == 'soutenement'; red = t[0] - t[2] > 30 and t[0] > 118; gris = bool(a.get('couvertine')) and max(t) - min(t) < 18 and sum(t) > 375   # couvertine claire et grise : dalle de beton sur enduit
     if m == 'inconnu' and root(i) in known and hsh(g, 1) < .75: m = known[root(i)]
     elif m == 'inconnu' and gris and r < .85: m = 'enduit'
-    if m == 'brique': k = 'brique_ancienne' if old else 'brique'
+    if m == 'crepi': k = 'crepi'
+    elif m == 'brique': k = 'brique_ancienne' if old else 'brique'
     elif m == 'pierre': k = 'moellon'
     elif m == 'beton': k = 'beton'
     elif m == 'parpaing': k = 'parpaing'
@@ -108,6 +109,7 @@ def matter(i, a):
         elif k in ('galets', 'moellon') and hsh(g, 4) < .6: cap = ['b', st([236, 226, 214])]
         else: cap = ['d', st(light(t, 142, 196))]
     if a.get('teinte_vue'): col = hx(a['teinte_vue']); cap = cap and ['d', st([v * 1.06 for v in col])]   # teinte connue sur place : ni melange ni tirage
+    if a.get('couvertine_vue') == 'brique': cap = ['b', st([246, 236, 226])]
     return k, st(col), cap
 def side(P):                                                                       # stations tous les 2 m au plus, sommets d'origine compris
     o = []

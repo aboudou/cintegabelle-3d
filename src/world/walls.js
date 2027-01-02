@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { L, M, Block, hex, makeMaterial } from './buildings_mesh.js';
 import { MUR } from './buildings_custom_site.js';
+import { SANS_REMBLAI } from './ground_niveau.js';
 const H = s => hex(parseInt(s, 16)), CAP = { b: [.025, .07], d: [.04, .05] }, FLOU = { gr: 0, ri: 1 };
 const len = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]), mix = (a, b, t) => a + (b - a) * t;
 const inside = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if (P[i][1] > z !== P[j][1] > z && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
@@ -75,7 +76,7 @@ export async function create(ctx) {
 
   // --- remblais : la grille du terrain (2 m) fait un talus la ou il y a une paroi ; derriere le mur, le sol haut est prolonge a plat, matiere du terrain
   const ground = ctx.modules.ground?.group?.children, half = ctx.data.meta.coreHalf, tiles = new Map();
-  for (const { m } of lines) if (m.r && !ctx.pic?.remplace.has(m.id)) {
+  for (const { m } of lines) if (m.r && !ctx.pic?.remplace.has(m.id) && !SANS_REMBLAI.has(m.id)) {
     const S = []; for (let i = 0; i < m.r.length; i += 6) { const [x, z, nx, nz, y, dm] = m.r.slice(i, i + 6); let d = .3; while (d < dm && G(x + nx * d, z + nz * d) < y - .02) d += .15; d = d > .3 ? Math.min(d, dm) : 0; const g = G(x + nx * d, z + nz * d); S.push({ x, z, nx, nz, d, y, o: d ? Math.max(y, Math.min(g, y + .3)) : y, f: d && dm > 4.5 && g < y - .06 ? .9 : 0 }); }
     if (!S.some(s => s.d)) continue;
     const key = Math.min(3, (S[0].z + half) / (half / 2) | 0) + '_' + Math.min(3, (S[0].x + half) / (half / 2) | 0), t = tiles.get(key) || tiles.set(key, { p: [], i: [] }).get(key), at = t.p.length / 3;

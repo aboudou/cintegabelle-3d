@@ -73,7 +73,7 @@ export function buildWalls(B, c, ctx, S) {
   { const W = wallFrame(B, mw); datum = Math.max(gr(W.F, W.len * .5), (gr(W.F, .3) + gr(W.F, W.len - .3)) / 2) + .12; }
   let H = 0; { const W = wallFrame(B, mw); const t = W.top(.1, W.len - .1); datum = Math.min(datum, t - 2.25); H = t - datum; } const cap = Math.max(1, Math.floor((H + .25) / 2.55)); let nf = b.levels ? Math.min(b.levels, cap) : Math.max(1, Math.round(H / 3.05)); nf = Math.min(cap, nf); while (H / nf > 4.3 && nf < cap) nf++; if (kind === 'indus') nf = 1;
   let fh = Math.min(old ? 3.25 : 2.75, H / nf); const attic = H - nf * fh; if (attic > 0 && attic < 1.0) fh = Math.min(3.6, H / nf); c.nf = nf; c.fh = fh; c.datum = datum;
-  g.w.forEach((w, wi) => {
+  g.w.forEach((w, wi) => { if (c.saute?.has(wi)) return;   // pans dessines ailleurs (buildings_ecole.js)
     const W = wallFrame(B, w), { F, len, cv } = W, main = wi === c.main, street = w[6] < 14 || main, gA = gr(F, 0), gB = gr(F, len), layer = street ? c.wall : c.wall2, col = street ? c.col : c.col2, holes = [], items = [], sd = k => hash(c.i * 131 + wi * 17 + 3, k);
     const ground = (a, d) => Math.max(gr(F, a), gr(F, d), gr(F, (a + d) / 2)), used = []; const free = (a, d) => !used.some(q => a < q[1] && d > q[0]);
     const put = (cx, y0, ow, oh, arc, fn) => { const a = cx - ow / 2, d = cx + ow / 2; if (ow < .3 || oh < .35 || a < .22 || d > len - .22 || y0 + oh + .16 > W.top(a - .1, d + .1) || y0 < yb + .1) return false; for (const q of holes) if (a < q.a[1] + .12 && d > q.a[0] - .12 && y0 < q.a[3] + .12 && y0 + oh > q.a[2] - .12) return false; const o = F.outline(cx, y0, ow, oh, arc); o.a = [a, d, y0, y0 + oh]; holes.push(o); items.push(() => fn(o)); return true; };
